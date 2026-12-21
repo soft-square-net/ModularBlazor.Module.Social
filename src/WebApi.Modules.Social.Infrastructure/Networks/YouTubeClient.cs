@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Social.Core;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -16,8 +17,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 /// start a session, send chunks with <c>Content-Range</c>, ask <c>bytes */total</c> to find where to continue. Written from Google's
 /// documentation and not run against Google (no real account was used): see the README.
 /// </summary>
-public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<YouTubeClient> log) : IYouTubeClient
+public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<YouTubeClient> log, IAppCredentials? apps = null) : IYouTubeClient
 {
+    private string? _secret;
     private const int ChunkUnit = 256 * 1024; // YouTube wants chunks in multiples of 256 KiB (but the last)
 
     private readonly record struct Raw(int Status, HttpResponseHeaders Headers, JsonDocument? Json, TimeSpan? RetryAfter);
@@ -291,6 +293,9 @@ public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOpt
     private async Task<NetworkOutcome<string>> AccessTokenAsync(string refreshToken, CancellationToken ct)
     {
         var o = options.Value.YouTube;
+        var app = await NetworkHttp.AppAsync(apps, options.Value, SocialNetworkKeys.YouTube, ct);
+        if (app is null) return NetworkOutcome<string>.Fail(NetworkErrorKind.Rejected, NetworkHttp.NoApp);
+        _secret = app.ClientSecret;
         Raw raw;
         try
         {
@@ -298,7 +303,7 @@ public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOpt
             {
                 Content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken, ["client_id"] = o.ClientId, ["client_secret"] = o.ClientSecret
+                    ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken, ["client_id"] = app.ClientId, ["client_secret"] = app.ClientSecret
                 })
             };
             raw = await ReadAsync(request, ct);
@@ -355,7 +360,7 @@ public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOpt
         if (reply.Status is >= 200 and < 300 && reply.Status != 308) return null;
         var error = NetworkHttp.Child(reply.Json?.RootElement, "error");
         var reason = ReasonOf(error);
-        var text = Redact.Secrets(NetworkHttp.String(error, "message"), refreshToken, accessToken, session, options.Value.YouTube.ClientSecret);
+        var text = Redact.Secrets(NetworkHttp.String(error, "message"), refreshToken, accessToken, session, _secret ?? options.Value.YouTube.ClientSecret);
         log.LogWarning("YouTube error {Status} reason {Reason}", reply.Status, reason);
 
         if (reply.Status >= 500) return NetworkOutcome<JsonDocument>.Fail(NetworkErrorKind.Unavailable, "YouTube had a problem. Try again later.");

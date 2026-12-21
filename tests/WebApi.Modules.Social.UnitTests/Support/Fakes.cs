@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace soft.square.net.WebApi.Modules.Social.UnitTests.Support;
 
 /// <summary>One request the code under test sent: what a test asserts on (never sent anywhere).</summary>
-public sealed record SentRequest(HttpMethod Method, Uri Uri, string? Authorization, string Body, string ContentType);
+public sealed record SentRequest(HttpMethod Method, Uri Uri, string? Authorization, string Body, string ContentType, string? ContentRange = null, string? ApiVersion = null);
 
 /// <summary>
 /// A hand-written network: answers each request from a function (or a queue of canned answers) and records what was sent.
@@ -38,7 +38,8 @@ public sealed class StubHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
-        var sent = new SentRequest(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(), body, request.Content?.Headers.ContentType?.MediaType ?? "");
+        var sent = new SentRequest(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(), body, request.Content?.Headers.ContentType?.MediaType ?? "",
+            request.Content?.Headers.ContentRange?.ToString(), request.Headers.TryGetValues("LinkedIn-Version", out var v) ? v.FirstOrDefault() : null);
         Sent.Add(sent);
         return _answer(sent);
     }

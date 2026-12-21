@@ -14,8 +14,9 @@ public sealed class PostByKeySpec : SingleResultSpecification<SocialPost>
 /// <summary>One page of posts, newest first, untracked; filters are optional. Count with the same spec for the total.</summary>
 public sealed class PostsPageSpec : Specification<SocialPost>
 {
-    public PostsPageSpec(int page, int pageSize, string? network = null, SocialPostState? state = null, string? storyId = null)
+    public PostsPageSpec(int page, int pageSize, string? network = null, SocialPostState? state = null, string? storyId = null, IReadOnlyCollection<string>? networks = null)
     {
+        if (networks is not null) Query.Where(p => networks.Contains(p.Network));
         if (network is not null) Query.Where(p => p.Network == network);
         if (state is { } s) Query.Where(p => p.State == s);
         if (storyId is not null) Query.Where(p => p.StoryId == storyId);

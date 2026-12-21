@@ -73,6 +73,9 @@ The module's id, route prefix and database schema are `social`.
 | `DELETE /stats/posts/{postId}/comments` | comments.read or publish | delete the stored comments of a post (the numbers stay) |
 | `POST /accounts/x/start` / `.../complete` | `social.accounts.manage` | the X OAuth 2.0 flow (state + PKCE; the refresh token is what is stored) |
 | `POST /accounts/instagram/start` / `.../complete` / `.../select` | `social.accounts.manage` | the Meta business login for Instagram; `select` picks one when several accounts are linked |
+| `POST /accounts/linkedin/start` / `.../complete` / `.../select` | `social.accounts.manage` | the LinkedIn OAuth flow; `select` picks a Page when the member administers several; `start?ownApp=true` uses the tenant's own app |
+| `POST /accounts/tiktok/start` / `.../complete` | `social.accounts.manage` | the TikTok OAuth flow (state + PKCE); `start?ownApp=true` uses the tenant's own app |
+| `GET /apps`, `PUT /apps/{network}`, `DELETE /apps/{network}` | `social.accounts.manage` (GET also settings.read) | bring your own app: list (client id only), register or replace (client id + write-only secret), remove |
 | `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
 | `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
@@ -318,6 +321,40 @@ comments. Tokens only in the vault, never returned or logged (the tests check me
 - **Numbers and comments** through the S5 methods: likes and comment count, comments with the handle Instagram gives; views and shares stay unknown.
 - **Meta App Review limit, shown like the YouTube audit one:** `Social:Instagram:AppReviewed` (default `false`; set it only after Meta approves). While false, the Accounts page says up front that only people
   with a role on the Meta app can connect and post, and `POST /accounts/instagram/start` returns the flag.
+
+## LinkedIn, TikTok and bring-your-own-app (S7)
+
+Everything here is **built against documentation knowledge and tested with fakes and stub HTTP handlers only**. No real account, key or network call was ever made.
+
+### Settings (placeholders only; secrets belong in the vault/secret store of the host)
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Social:LinkedIn:ClientId` / `ClientSecret` / `RedirectUri` | empty | the platform's LinkedIn app; the redirect address is the page `/social/oauth/linkedin` |
+| `Social:LinkedIn:CommunityManagementApproved` | `false` | LinkedIn approved the app's access tier; while false the Accounts page warns that connecting or posting may be refused |
+| `Social:LinkedIn:ApiBaseUrl` / `ApiVersion` / `Scopes` | `https://api.linkedin.com/rest` / `202511` / `w_organization_social r_organization_social rw_organization_admin` | **unverified** |
+| `Social:TikTok:ClientId` / `ClientSecret` / `RedirectUri` | empty | the platform's TikTok app (client key); redirect `/social/oauth/tiktok` |
+| `Social:TikTok:Audited` | `false` | TikTok audited the app. While false every post is sent private (`SELF_ONLY`) and flagged "private until audit", like YouTube |
+| `Social:TikTok:DefaultPrivacy`, `RequiresApproval`, `AuthorMayApprove` | `private`, `true`, `false` | as for YouTube videos |
+| `Social:TikTok:ChunkMegabytes` / `MaxVideoMegabytes` / `StatusPollSeconds` / `StatusPollAttempts` / `CaptionLimit` | 10 / 1024 / 5 / 24 / 2200 | upload chunk (clamped 5-64 MiB), size cap, status polling, caption length |
+| `Social:OwnApps:Enabled` | `true` | tenants may register their own app |
+
+### LinkedIn
+- Sign-in: authorization code (state, no PKCE). The stored credential is the member's **refresh token**; LinkedIn gives one only to approved apps, otherwise connecting is refused with that explanation. The target is a **Page (organization) the member administers**; with several, the callback page lets the user choose.
+- Post: text (3000 characters, `LinkedInNetwork.Escape` escapes the characters LinkedIn reads as mentions/hashtags/markup) plus the story's link as an article card (title = first line). The post URN comes from the `x-restli-id` response header and gives the permalink. Delete is supported. A refused token marks the account "needs reconnect". Rules may target LinkedIn.
+- Not supported (marked unsupported, no error): numbers and comments (S5 methods) and image upload.
+### TikTok
+- Sign-in: authorization code with PKCE. TikTok may replace the refresh token on use, so calls on an account run under the account lease and the new token is saved after every call (as for X).
+- Video only: made on the Videos page like a YouTube video (`POST /videos` takes either network). Upload through the Content Posting API: init, chunked `PUT` with `Content-Range` to the upload address, then status polling. A **status timeout** reports "check the account before trying again" (a repeat can create a duplicate post). No resume: a retry uploads again. TikTok's API cannot delete: Delete is refused with a message. Numbers/comments unsupported. Rules and Post now refuse TikTok (videos only).
+### Bring your own app
+- A tenant registers its own client id and secret for YouTube, X, LinkedIn or TikTok (`PUT /apps/{network}`; the secret goes to the vault, is never returned, logged or audited). `GET /apps` shows the client id only.
+- The account is then connected through that app (`start?ownApp=true`); the account remembers it (`ownApp`) and **every later call for it (refresh, post, delete) uses the tenant's app**, while platform accounts in the same request keep using the platform's.
+- The client id cannot be changed, and the app cannot be removed, while accounts are connected through it (a new secret for the same id is allowed). Removing it forgets the secret.
+- **Who is responsible:** the tenant answers for its own app's review by the network and for the network's terms; the platform does not. **The signer/platform-apps mailbox gate that guards the platform's apps does not apply to a tenant's own app** (only the ordinary legal-data check does). The tenant adds this platform's callback pages as redirect addresses in its app.
+- Not wired: Facebook and Instagram (Meta app credentials are used in more places).
+
+### Unverified in S7
+All LinkedIn and TikTok endpoints, versions, scopes, field names (including TikTok's `publicaly_available_post_id`), error codes, limits, access tiers and review rules; whether LinkedIn gives a refresh token to the app; TikTok forced-private mechanics and the audit process; the own-app flow against real providers; the new migration only on the four providers' generated code (SQLite-tested model only).
 
 ## What is stubbed and untested
 

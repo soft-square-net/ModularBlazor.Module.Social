@@ -18,12 +18,14 @@ public sealed class OAuthState : AggregateRoot<Guid>, ITenantOwned
     public string UserId { get; private set; } = "";
     public string VerifierRef { get; private set; } = "";
     public string? UserTokenRef { get; private set; }
+    /// <summary>The sign-in goes through the tenant's own app.</summary>
+    public bool OwnApp { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? ConsumedAt { get; private set; }
 
-    public static OAuthState Start(Guid id, string state, string network, string userId, string verifierRef, DateTimeOffset now) =>
-        new() { Id = id, State = state, Network = network, UserId = userId, VerifierRef = verifierRef, CreatedAt = now, ExpiresAt = now + Lifetime };
+    public static OAuthState Start(Guid id, string state, string network, string userId, string verifierRef, DateTimeOffset now, bool ownApp = false) =>
+        new() { Id = id, State = state, Network = network, UserId = userId, VerifierRef = verifierRef, CreatedAt = now, ExpiresAt = now + Lifetime, OwnApp = ownApp };
 
     public bool IsUsable(string userId, DateTimeOffset now) =>
         ConsumedAt is null && now < ExpiresAt && string.Equals(UserId, userId, StringComparison.Ordinal);

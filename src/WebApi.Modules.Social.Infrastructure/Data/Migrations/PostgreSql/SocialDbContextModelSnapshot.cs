@@ -107,6 +107,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("OwnApp")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -186,6 +189,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("OwnApp")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PosterIds")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -215,6 +221,53 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                         .IsUnique();
 
                     b.ToTable("accounts", "social");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.TenantApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SecretRef")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SetBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Network")
+                        .IsUnique();
+
+                    b.ToTable("tenant_apps", "social");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Approval.AppliedCommand", b =>
@@ -395,8 +448,8 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                         .HasColumnType("integer");
 
                     b.Property<string>("VideoId")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.HasKey("Id");
 

@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Social.Core;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,14 +12,14 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 /// Google returns a refresh token) and the code exchange. The client secret, the code and every token travel in a POST body,
 /// never in an address, and failure messages are cleaned of them. The module keeps only the refresh token.
 /// </summary>
-public sealed class YouTubeOAuth(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<YouTubeOAuth> log) : IYouTubeOAuth
+public sealed class YouTubeOAuth(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<YouTubeOAuth> log, IAppCredentials? apps = null) : IYouTubeOAuth
 {
-    public string BuildAuthorizeUrl(string state, string codeChallenge)
+    public string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null)
     {
         var o = options.Value.YouTube;
         var query = new Dictionary<string, string>
         {
-            ["client_id"] = o.ClientId, ["redirect_uri"] = o.RedirectUri, ["response_type"] = "code", ["scope"] = o.Scopes, ["state"] = state,
+            ["client_id"] = clientId ?? o.ClientId, ["redirect_uri"] = o.RedirectUri, ["response_type"] = "code", ["scope"] = o.Scopes, ["state"] = state,
             ["code_challenge"] = codeChallenge, ["code_challenge_method"] = "S256", ["access_type"] = "offline", ["prompt"] = "consent",
             ["include_granted_scopes"] = "true"
         };
@@ -28,6 +29,8 @@ public sealed class YouTubeOAuth(IHttpClientFactory clients, IOptions<SocialOpti
     public async Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
     {
         var o = options.Value.YouTube;
+        var app = await NetworkHttp.AppAsync(apps, options.Value, SocialNetworkKeys.YouTube, ct);
+        if (app is null) return NetworkOutcome<string>.Fail(NetworkErrorKind.Rejected, NetworkHttp.NoApp);
         NetworkReply reply;
         try
         {
@@ -35,8 +38,8 @@ public sealed class YouTubeOAuth(IHttpClientFactory clients, IOptions<SocialOpti
             {
                 Content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = codeVerifier, ["client_id"] = o.ClientId,
-                    ["client_secret"] = o.ClientSecret, ["redirect_uri"] = o.RedirectUri
+                    ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = codeVerifier, ["client_id"] = app.ClientId,
+                    ["client_secret"] = app.ClientSecret, ["redirect_uri"] = o.RedirectUri
                 })
             };
             reply = await NetworkHttp.SendAsync(clients.CreateClient(YouTubeNetwork.ClientName), request, ct);

@@ -10,7 +10,7 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 /// audits it. Connecting the same account again replaces its token. Shared by the Telegram and Facebook use cases.
 /// </summary>
 public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal, CredentialRotation? rotation = null)
+    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal, CredentialRotation? rotation = null, AppSelection? selection = null)
 {
     /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
     public async Task<Result> CheckReadyAsync(bool platformApps, CancellationToken ct)
@@ -23,15 +23,17 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
             : Result.Conflict($"The organisation's legal data is not complete (missing: {string.Join(", ", missing)}). Fill it in before connecting an account.");
     }
 
-    public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct)
+    public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct, bool ownApp = false)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
-        var ready = await CheckReadyAsync(network is SocialNetworkKeys.Facebook or SocialNetworkKeys.YouTube or SocialNetworkKeys.X or SocialNetworkKeys.Instagram, ct);
+        // A platform app needs the signer; a tenant's own app does not (the tenant answers for it).
+        var ready = await CheckReadyAsync(!ownApp && network is SocialNetworkKeys.Facebook or SocialNetworkKeys.YouTube or SocialNetworkKeys.X or SocialNetworkKeys.Instagram or SocialNetworkKeys.LinkedIn or SocialNetworkKeys.TikTok, ct);
         if (!ready.IsSuccess) return ready.As<AccountDto>();
 
         var provider = networks.Get(network);
         if (provider is null) return Result<AccountDto>.Invalid(new ValidationError($"The network '{network}' is not available."));
 
+        selection?.Use(ownApp);
         var confirmed = await provider.ConnectAsync(new ConnectRequest(credential, target), ct);
         if (!confirmed.Ok) return confirmed.Error!.ToResult<AccountDto>();
         var found = confirmed.Value!;
@@ -45,13 +47,13 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
         {
             var id = Guid.NewGuid();
             var reference = await secrets.StoreTokenAsync(id, credential, ct);
-            account = SocialAccount.Connect(id, network, found.ExternalId, found.DisplayName, reference, me, now);
+            account = SocialAccount.Connect(id, network, found.ExternalId, found.DisplayName, reference, me, now, ownApp);
             await accounts.AddAsync(account, ct);
         }
         else
         {
             var reference = await secrets.StoreTokenAsync(existing.Id, credential, ct);
-            var old = existing.Reconnect(found.DisplayName, reference, me, now);
+            var old = existing.Reconnect(found.DisplayName, reference, me, now, ownApp);
             await accounts.UpdateAsync(existing, ct);
             if (old is not null && old != reference) await secrets.ForgetTokenAsync(existing.Id, old, ct);
             account = existing;

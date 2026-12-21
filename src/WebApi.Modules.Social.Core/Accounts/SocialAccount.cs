@@ -44,6 +44,8 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     public DateTimeOffset ConnectedAt { get; private set; }
     public DateTimeOffset? DisconnectedAt { get; private set; }
     public string? LastError { get; private set; }
+    /// <summary>The account was connected through the tenant's own app (<see cref="TenantApp"/>), not the platform's: its token only works with that app.</summary>
+    public bool OwnApp { get; private set; }
     public int Version { get; private set; }
 
     public bool HasSecret => !string.IsNullOrEmpty(SecretRef);
@@ -51,7 +53,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     public IReadOnlyList<string> Posters => PosterIds.Length == 0 ? [] : PosterIds.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>A new account. <paramref name="id"/> is chosen first, because the secret's scope names it.</summary>
-    public static SocialAccount Connect(Guid id, string network, string externalId, string displayName, string secretRef, string by, DateTimeOffset now)
+    public static SocialAccount Connect(Guid id, string network, string externalId, string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false)
     {
         if (!SocialNetworkKeys.IsKnown(network)) throw new DomainException($"Unknown network '{network}'.");
         if (string.IsNullOrWhiteSpace(externalId) || externalId.Length > ExternalIdLength) throw new DomainException("An account needs its id on the network.");
@@ -60,7 +62,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         return new SocialAccount
         {
             Id = id, Network = network, ExternalId = externalId.Trim(), DisplayName = Clip(displayName, externalId),
-            SecretRef = secretRef, Status = AccountStatus.Connected, ConnectedBy = by, ConnectedAt = now
+            SecretRef = secretRef, Status = AccountStatus.Connected, ConnectedBy = by, ConnectedAt = now, OwnApp = ownApp
         };
     }
 
@@ -75,7 +77,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     }
 
     /// <summary>Connects the same account again (a new token): back to Connected. Returns the replaced reference, to forget.</summary>
-    public string? Reconnect(string displayName, string secretRef, string by, DateTimeOffset now)
+    public string? Reconnect(string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false)
     {
         if (string.IsNullOrWhiteSpace(secretRef)) throw new DomainException("An account needs its stored token.");
         var old = SecretRef;
@@ -84,6 +86,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         Status = AccountStatus.Connected;
         ConnectedBy = by;
         ConnectedAt = now;
+        OwnApp = ownApp;
         DisconnectedAt = null;
         LastError = null;
         Version++;

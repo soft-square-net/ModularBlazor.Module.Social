@@ -54,7 +54,7 @@ public class RoutePermissionTests
     public void Every_route_requires_a_permission()
     {
         var routes = Routes();
-        Assert.Equal(44, routes.Count);
+        Assert.Equal(52, routes.Count);
         Assert.All(routes, r => Assert.NotEmpty(r.Value));
     }
 

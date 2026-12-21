@@ -17,7 +17,7 @@ public sealed class CredentialRotation
 }
 
 /// <summary>Saves a rotated credential: new vault item, account points to it, the old item is forgotten. Nothing of the credential is logged or audited.</summary>
-public sealed class AccountCredentials(CredentialRotation rotation, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit, IAccountLeases leases, Microsoft.Extensions.Options.IOptions<SocialOptions> options)
+public sealed class AccountCredentials(CredentialRotation rotation, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit, IAccountLeases leases, Microsoft.Extensions.Options.IOptions<SocialOptions> options, AppSelection? selection = null)
 {
     private static readonly IAsyncDisposable None = new NoLease();
     private sealed class NoLease : IAsyncDisposable { public ValueTask DisposeAsync() => ValueTask.CompletedTask; }
@@ -26,7 +26,13 @@ public sealed class AccountCredentials(CredentialRotation rotation, SocialSecret
     /// Run a call that may rotate the credential inside this: the account is reloaded once it is yours, so the token reference is the newest one.
     /// A network that does not rotate gets a no-op. Null: another call on the account is still running (retry later, it is not a failure).
     /// </summary>
-    public Task<IAsyncDisposable?> LockAsync(SocialAccount account, bool rotates, CancellationToken ct) =>
+    public Task<IAsyncDisposable?> LockAsync(SocialAccount account, bool rotates, CancellationToken ct)
+    {
+        selection?.Use(account.OwnApp); // the account's calls go through the app that issued its token
+        return LockCoreAsync(account, rotates, ct);
+    }
+
+    private Task<IAsyncDisposable?> LockCoreAsync(SocialAccount account, bool rotates, CancellationToken ct) =>
         rotates ? leases.ClaimAsync(account, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(options.Value.AccountLockWaitSeconds), ct) : Task.FromResult<IAsyncDisposable?>(None);
 
     public async Task SaveRotatedAsync(SocialAccount account, CancellationToken ct)

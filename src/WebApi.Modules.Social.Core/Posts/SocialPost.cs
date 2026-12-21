@@ -158,11 +158,11 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
 
     /// <summary>A draft for a YouTube video, made by a person (the video's own details are in <c>PostVideo</c>). <c>Text</c> is the description.</summary>
     public static SocialPost VideoDraft(string storyId, string culture, Guid accountId, string description, string linkUrl, string by, string? actedBy,
-        DateTimeOffset now, bool requiresApproval, bool authorMayApprove, Guid? unitId)
+        DateTimeOffset now, bool requiresApproval, bool authorMayApprove, Guid? unitId, string network = SocialNetworkKeys.YouTube)
     {
         // A story can have many videos: every draft is its own "version", so the idempotency key never joins two of them.
         var revision = "video-" + Guid.NewGuid().ToString("N")[..16];
-        var post = Begin(storyId, revision, culture, SocialNetworkKeys.YouTube, accountId, description, linkUrl, null, by, actedBy, now);
+        var post = Begin(storyId, revision, culture, network, accountId, description, linkUrl, null, by, actedBy, now);
         post.State = SocialPostState.Draft;
         post.Attempts = 0;
         post.RequiresApproval = requiresApproval;

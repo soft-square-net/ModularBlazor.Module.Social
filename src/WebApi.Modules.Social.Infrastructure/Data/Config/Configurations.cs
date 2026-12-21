@@ -166,6 +166,21 @@ public sealed class OAuthStateConfiguration : IEntityTypeConfiguration<OAuthStat
     }
 }
 
+public sealed class TenantAppConfiguration : IEntityTypeConfiguration<TenantApp>
+{
+    public void Configure(EntityTypeBuilder<TenantApp> app)
+    {
+        app.ToTable("tenant_apps");
+        app.Property(a => a.Id).ValueGeneratedNever();
+        app.Property(a => a.Network).HasMaxLength(SocialAccount.NetworkLength);
+        app.Property(a => a.ClientId).HasMaxLength(TenantApp.ClientIdLength);
+        app.Property(a => a.SecretRef).HasMaxLength(TenantApp.SecretRefLength);
+        app.Property(a => a.SetBy).HasMaxLength(SocialAccount.UserIdLength);
+        app.Property(a => a.Version).IsConcurrencyToken();
+        app.HasIndex(a => new { a.TenantId, a.Network }).IsUnique();
+    }
+}
+
 public sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
 {
     public void Configure(EntityTypeBuilder<PlatformSettings> settings)

@@ -157,6 +157,8 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
         "youtube" => "YouTube",
         "x" => "X",
         "instagram" => "Instagram",
+        "linkedin" => "LinkedIn",
+        "tiktok" => "TikTok",
         _ => network
     };
 

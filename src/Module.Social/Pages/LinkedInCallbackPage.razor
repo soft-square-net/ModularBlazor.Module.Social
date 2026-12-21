@@ -1,0 +1,86 @@
+@page "/social/oauth/linkedin"
+@inherits SocialPageBase
+
+@*
+  Where LinkedIn sends the browser back after the Instagram sign-in (the LinkedIn app's redirect address). It hands the code and the
+  state in the address to the API as the signed-in user: the API checks the state (single use, short lived, the same
+  user and tenant that started it) and keeps the tokens on the server. A user with several administered Pages chooses one here.
+*@
+
+<PageHeader Title="@L["Connect LinkedIn"]" />
+
+<div class="mud-container social-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (!string.IsNullOrEmpty(LiError))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@L["LinkedIn did not let you in:"] <bdi>@LiError</bdi></p>
+  }
+  else if (_choices is { Count: > 0 })
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Choose the LinkedIn Page"]</h2>
+      <ul class="social-list">
+        @foreach (var org in _choices)
+        {
+          <li>
+            <label><input type="radio" name="social-page" checked="@(_chosen == org.Id)" @onchange="() => _chosen = org.Id" /> <bdi>@org.Name</bdi></label>
+          </li>
+        }
+      </ul>
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SelectAsync" disabled="@(Busy || _chosen is null)">@L["Connect this Page"]</button>
+      </div>
+    </section>
+  }
+  else if (_done)
+  {
+    <p class="mud-typography mud-typography-body1" role="status">@L["The LinkedIn Page is connected."]</p>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["Finishing the sign-in…"]</p>
+  }
+
+  <div class="social-actions">
+    <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="social/accounts">@L["Back to the accounts"]</a>
+  </div>
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+  [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+  [SupplyParameterFromQuery(Name = "error_description")] public string? LiError { get; set; }
+  [SupplyParameterFromQuery(Name = "error")] public string? LiErrorCode { get; set; }
+
+  private IReadOnlyList<LinkedInOrganizationDto>? _choices;
+  private string? _chosen;
+  private bool _done;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    if (LiError is null && LiErrorCode is not null) LiError = LiErrorCode;
+    if (!string.IsNullOrEmpty(LiError)) { StateHasChanged(); return; }
+    if (string.IsNullOrEmpty(Code) || string.IsNullOrEmpty(State))
+    {
+      Error = L["The sign-in did not come back with a code. Start it again from the accounts page."];
+      StateHasChanged();
+      return;
+    }
+    await RunAsync(async () => Apply(await Api.CompleteLinkedInAsync(new CompleteLinkedInRequest { Code = Code, State = State })));
+  }
+
+  private Task SelectAsync() =>
+    RunAsync(async () => Apply(await Api.SelectLinkedInOrganizationAsync(new SelectLinkedInOrganizationRequest { State = State ?? "", OrganizationId = _chosen ?? "" })));
+
+  private void Apply(LinkedInCompleteDto answer)
+  {
+    _choices = answer.Choices.Count > 0 ? [.. answer.Choices] : null;
+    _done = answer.Account is not null;
+    if (_done) Nav.NavigateTo("social/accounts");
+  }
+}

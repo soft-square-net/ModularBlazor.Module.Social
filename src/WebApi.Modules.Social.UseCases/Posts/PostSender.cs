@@ -36,7 +36,7 @@ public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount>
 
         PostVideo? video = null;
         VideoPublish? upload = null;
-        if (post.Network == SocialNetworkKeys.YouTube)
+        if (SocialNetworkKeys.IsVideo(post.Network))
         {
             video = await videos.FirstOrDefaultAsync(new VideoByPostSpec(post.Id), ct);
             if (video is null) return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Rejected, "This post has no video to upload."), false, ct);
@@ -98,10 +98,11 @@ public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount>
 
     private async Task VideoUploadedAsync(SocialPost post, SocialAccount account, PostVideo video, PublishedItem result, DateTimeOffset now, CancellationToken ct)
     {
-        var old = video.Uploaded(result.ExternalId, result.ActualPrivacy ?? video.Privacy, now);
+        var old = video.Uploaded(result.ExternalId, result.ActualPrivacy ?? video.Privacy, now, post.Network == SocialNetworkKeys.YouTube);
         if (old is not null) await secrets.ForgetUploadAsync(post.Id, old, ct);
         // Other modules read the video from this notice (or from GET /videos/embeds): the same record, no token, no session address.
-        events.Publish(VideoEvents.Published, VideoViews.Announcement(post, video, options.Value.YouTube), subject: $"post:{post.Id}");
+        if (post.Network == SocialNetworkKeys.YouTube) // only a YouTube video has an embed to announce
+            events.Publish(VideoEvents.Published, VideoViews.Announcement(post, video, options.Value.YouTube), subject: $"post:{post.Id}");
     }
 
     public async Task<Result<PostDto>> FailAsync(SocialPost post, SocialAccount account, NetworkError error, bool scheduled, CancellationToken ct)

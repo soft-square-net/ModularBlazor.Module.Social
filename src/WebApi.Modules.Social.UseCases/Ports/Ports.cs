@@ -60,7 +60,7 @@ public sealed record FacebookPage(string Id, string Name, string AccessToken);
 /// <summary>The Google sign-in's server side for a YouTube channel (Infrastructure implements it over Google's OAuth endpoints).</summary>
 public interface IYouTubeOAuth
 {
-    string BuildAuthorizeUrl(string state, string codeChallenge);
+    string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null);
     /// <summary>Exchanges the code (with the PKCE verifier) for a <em>refresh</em> token, which is what the module keeps (access tokens are short-lived and never stored).</summary>
     Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
 }
@@ -82,9 +82,64 @@ public interface IUsageCounter
     Task RemoveAsync(string network, string period, long units, CancellationToken ct);
 }
 
+/// <summary>The OAuth app a call uses: the platform's (from the settings) or the tenant's own. The secret is for the one call and is never logged or returned.</summary>
+public sealed record AppCredential(string ClientId, string ClientSecret, bool TenantOwned);
+
+/// <summary>Which app the calls of this request use (set from the account being used, before a provider is called); one per request scope, like <see cref="Accounts.CredentialRotation"/>.</summary>
+public sealed class AppSelection
+{
+    public bool Own { get; private set; }
+    public void Use(bool own) => Own = own;
+}
+
+public interface IAppCredentials
+{
+    /// <summary>The credentials for the network under the current <see cref="AppSelection"/>; null when there are none (not set up, or no own app registered).</summary>
+    Task<AppCredential?> ResolveAsync(string network, CancellationToken ct);
+}
+
+public sealed record LinkedInOrganization(string Id, string Name);
+
+/// <summary>The LinkedIn sign-in's server side (authorization code; the module keeps the refresh token).</summary>
+public interface ILinkedInOAuth
+{
+    Task<string?> BuildAuthorizeUrlAsync(string state, CancellationToken ct);
+    /// <summary>Exchanges the code for a <em>refresh</em> token (LinkedIn gives one only to approved apps).</summary>
+    Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, CancellationToken ct);
+}
+
+public interface ILinkedInClient
+{
+    /// <summary>The organizations (company Pages) the member administers.</summary>
+    Task<NetworkOutcome<IReadOnlyList<LinkedInOrganization>>> ListOrganizationsAsync(string refreshToken, CancellationToken ct);
+    /// <summary>Posts the text with the link as an article to the organization; returns the post's URN.</summary>
+    Task<NetworkOutcome<string>> PostAsync(string refreshToken, string organizationId, string text, string linkUrl, string title, CancellationToken ct);
+    Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string postUrn, CancellationToken ct);
+}
+
+public sealed record TikTokUser(string OpenId, string DisplayName);
+
+public interface ITikTokOAuth
+{
+    Task<string?> BuildAuthorizeUrlAsync(string state, string codeChallenge, CancellationToken ct);
+    Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
+}
+
+/// <summary>One TikTok video post: <see cref="Private"/> is what is asked; TikTok decides what is allowed (see <see cref="TikTokPosted"/>).</summary>
+public sealed record TikTokPost(string RefreshToken, string Caption, bool Private, Func<long, CancellationToken, Task<NetworkOutcome<VideoFile>>> OpenAt,
+    Func<long, CancellationToken, Task>? Progress = null);
+
+public sealed record TikTokPosted(string PublishId, string? PostId, string? Url, bool ForcedPrivate);
+
+public interface ITikTokClient
+{
+    Task<NetworkOutcome<TikTokUser>> GetUserAsync(string refreshToken, CancellationToken ct);
+    Task<NetworkOutcome<TikTokPosted>> PostVideoAsync(TikTokPost post, CancellationToken ct);
+}
+
 public interface IXOAuth
 {
-    string BuildAuthorizeUrl(string state, string codeChallenge);
+    string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null);
     /// <summary>Exchanges the code for a <em>refresh</em> token (needs the offline.access scope).</summary>
     Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
 }
@@ -187,6 +242,8 @@ public interface IYouTubeClient
 public sealed class SocialSecrets(ISecretVault vault, ITenantContext tenant)
 {
     public const string TokenPurpose = "soft.square.net.Social.AccountTokens.v1";
+    /// <summary>A tenant's own app secret (bring your own app).</summary>
+    public const string AppPurpose = "soft.square.net.Social.TenantApps.v1";
     public const string OAuthPurpose = "soft.square.net.Social.OAuthState.v1";
     /// <summary>A resumable upload's session address (an address that lets whoever holds it continue the upload).</summary>
     public const string UploadPurpose = "soft.square.net.Social.VideoUploads.v1";
@@ -201,6 +258,10 @@ public sealed class SocialSecrets(ISecretVault vault, ITenantContext tenant)
     public Task<string> StoreUploadAsync(Guid postId, string sessionUri, CancellationToken ct) => vault.StoreAsync(Scope(UploadPurpose, postId), sessionUri, ct);
     public Task<string> RevealUploadAsync(Guid postId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(UploadPurpose, postId), reference, ct);
     public Task ForgetUploadAsync(Guid postId, string reference, CancellationToken ct) => vault.DeleteAsync(Scope(UploadPurpose, postId), reference, ct);
+
+    public Task<string> StoreAppSecretAsync(Guid appId, string secret, CancellationToken ct) => vault.StoreAsync(Scope(AppPurpose, appId), secret, ct);
+    public Task<string> RevealAppSecretAsync(Guid appId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(AppPurpose, appId), reference, ct);
+    public Task ForgetAppSecretAsync(Guid appId, string reference, CancellationToken ct) => vault.DeleteAsync(Scope(AppPurpose, appId), reference, ct);
 
     public Task<string> StoreOAuthAsync(Guid stateId, string secret, CancellationToken ct) => vault.StoreAsync(Scope(OAuthPurpose, stateId), secret, ct);
     public Task<string> RevealOAuthAsync(Guid stateId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(OAuthPurpose, stateId), reference, ct);

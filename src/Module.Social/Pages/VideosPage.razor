@@ -12,13 +12,20 @@
 
 <div class="mud-container social-page">
   <header class="social-header">
-    <p class="mud-typography mud-typography-body1 social-muted">@L["Videos of published stories, uploaded to a connected YouTube channel."]</p>
+    <p class="mud-typography mud-typography-body1 social-muted">@L["Videos of published stories, uploaded to a connected YouTube channel or TikTok account."]</p>
   </header>
 
   @if (_readiness is { YouTubeApiAudited: not true })
   {
     <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
       @L["YouTube keeps every video uploaded through an API project that Google has not audited private, whatever privacy you choose. Until the platform's project is audited, a video uploaded here stays private and can only be made visible by the channel's owner in YouTube Studio."]
+    </p>
+  }
+
+  @if (_readiness is { TikTokAudited: not true } && _accounts.Any(a => a.Network == "tiktok"))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+      @L["TikTok keeps every video posted through an app it has not audited private, whatever privacy you choose. Until the app is audited, a video posted here is visible only to the account's owner, who can make it public in TikTok."]
     </p>
   }
 
@@ -140,7 +147,14 @@
           @if (video.PrivateUntilAudit)
           {
             <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
-              @L["YouTube kept this video private because the platform's API project is not audited yet. The channel's owner can make it visible in YouTube Studio; it cannot be embedded until then."]
+              @if (video.Network == "tiktok")
+              {
+                @L["TikTok kept this video private because the app is not audited yet. The account's owner can make it public in TikTok."]
+              }
+              else
+              {
+                @L["YouTube kept this video private because the platform's API project is not audited yet. The channel's owner can make it visible in YouTube Studio; it cannot be embedded until then."]
+              }
             </p>
           }
           @if (video.VideoId is not null)
@@ -197,7 +211,7 @@
   private Task LoadAsync() => RunAsync(async () =>
   {
     _readiness = await Api.GetReadinessAsync();
-    _accounts = [.. (await Api.ListAccountsAsync()).Where(a => a.Network == "youtube" && a.Status == "Connected")];
+    _accounts = [.. (await Api.ListAccountsAsync()).Where(a => (a.Network == "youtube" || a.Network == "tiktok") && a.Status == "Connected")];
     if (_accountId == Guid.Empty && _accounts.Count > 0) _accountId = _accounts[0].Id;
     _videos = await Api.ListVideosAsync(1, 50);
   });

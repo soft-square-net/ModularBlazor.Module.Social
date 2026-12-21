@@ -124,8 +124,8 @@ public sealed class StartYouTube : IEndpoint
             .WithName("Social_StartYouTube")
             .WithSummary("Start the Google sign-in for a YouTube channel (state and PKCE kept on the server).");
 
-    private static async Task<Results<Ok<YouTubeStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
-        (await sender.Send(new StartYouTubeCommand(), ct)).ToOkResult();
+    private static async Task<Results<Ok<YouTubeStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool ownApp = false) =>
+        (await sender.Send(new StartYouTubeCommand(ownApp), ct)).ToOkResult();
 }
 
 /// <summary>POST /accounts/youtube/complete: the code and state the browser came back with (the client's callback page sends them); connects the channel.</summary>
@@ -152,8 +152,8 @@ public sealed class StartX : IEndpoint
             .WithName("Social_StartX")
             .WithSummary("Start the X sign-in (state and PKCE kept on the server).");
 
-    private static async Task<Results<Ok<XStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
-        (await sender.Send(new StartXCommand(), ct)).ToOkResult();
+    private static async Task<Results<Ok<XStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool ownApp = false) =>
+        (await sender.Send(new StartXCommand(ownApp), ct)).ToOkResult();
 }
 
 /// <summary>POST /accounts/x/complete: the code and state the browser came back with (the client's callback page sends them).</summary>

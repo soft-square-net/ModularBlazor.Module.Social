@@ -103,6 +103,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("OwnApp")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -182,6 +185,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("OwnApp")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("PosterIds")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -211,6 +217,53 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .IsUnique();
 
                     b.ToTable("social_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.TenantApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("SecretRef")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("SetBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Network")
+                        .IsUnique();
+
+                    b.ToTable("social_tenant_apps", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Approval.AppliedCommand", b =>
@@ -391,8 +444,8 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasColumnType("int");
 
                     b.Property<string>("VideoId")
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
 
                     b.HasKey("Id");
 

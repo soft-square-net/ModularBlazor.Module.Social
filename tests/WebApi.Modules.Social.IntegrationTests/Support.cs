@@ -231,7 +231,7 @@ public sealed class FakeYouTubeOAuth : IYouTubeOAuth
 {
     public string? LastVerifier;
     public int Exchanges;
-    public string BuildAuthorizeUrl(string state, string codeChallenge) => $"https://google.test/auth?state={state}&code_challenge={codeChallenge}";
+    public string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null) => $"https://google.test/auth?state={state}&code_challenge={codeChallenge}";
     public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
     {
         Exchanges++; LastVerifier = codeVerifier;
@@ -288,7 +288,7 @@ public sealed class FakeXClient(CredentialRotation rotation) : IXClient
 
 public sealed class FakeXOAuth : IXOAuth
 {
-    public string BuildAuthorizeUrl(string state, string codeChallenge) => $"https://x.test/authorize?state={state}&code_challenge={codeChallenge}";
+    public string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null) => $"https://x.test/authorize?state={state}&code_challenge={codeChallenge}";
     public NetworkOutcome<string> Exchanged { get; set; } = NetworkOutcome<string>.Success("X-REFRESH-1");
     public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(Exchanged);
 }
@@ -321,6 +321,94 @@ public sealed class FakeInstagramOAuth : IInstagramOAuth
     public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(NetworkOutcome<string>.Success("USER-TOKEN-1"));
     public Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct) =>
         Task.FromResult(NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>.Success(Accounts));
+}
+
+/// <summary>LinkedIn's sign-in and posting as the ports promise them: records which app each call used, and can fail.</summary>
+public sealed class FakeLinkedInOAuth(IAppCredentials apps) : ILinkedInOAuth
+{
+    public string? ClientIdUsed;
+    public NetworkOutcome<string> Exchanged { get; set; } = NetworkOutcome<string>.Success("LI-REFRESH-1");
+    public async Task<string?> BuildAuthorizeUrlAsync(string state, CancellationToken ct)
+    {
+        var app = await apps.ResolveAsync(SocialNetworkKeys.LinkedIn, ct);
+        ClientIdUsed = app?.ClientId;
+        return app is null ? null : $"https://linkedin.test/authorize?client_id={app.ClientId}&state={state}";
+    }
+    public async Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, CancellationToken ct) { ClientIdUsed = (await apps.ResolveAsync(SocialNetworkKeys.LinkedIn, ct))?.ClientId; return Exchanged; }
+}
+
+public sealed class FakeLinkedInClient(IAppCredentials apps) : ILinkedInClient
+{
+    public List<LinkedInOrganization> Organizations { get; } = [new("5001", "شركة الأخبار")];
+    public NetworkError? PostError { get; set; }
+    public List<(string Org, string Text, string Link, string Title)> Posted { get; } = [];
+    public List<string> TokensSeen { get; } = [];
+    public List<string?> AppsSeen { get; } = [];
+    public List<string> Deleted { get; } = [];
+    private async Task Seen(string token, CancellationToken ct) { TokensSeen.Add(token); AppsSeen.Add((await apps.ResolveAsync(SocialNetworkKeys.LinkedIn, ct))?.ClientId); }
+    public async Task<NetworkOutcome<IReadOnlyList<LinkedInOrganization>>> ListOrganizationsAsync(string refreshToken, CancellationToken ct)
+    {
+        await Seen(refreshToken, ct);
+        return NetworkOutcome<IReadOnlyList<LinkedInOrganization>>.Success(Organizations);
+    }
+    public async Task<NetworkOutcome<string>> PostAsync(string refreshToken, string organizationId, string text, string linkUrl, string title, CancellationToken ct)
+    {
+        await Seen(refreshToken, ct);
+        if (PostError is { } e) return NetworkOutcome<string>.Fail(e.Kind, e.Message, e.RetryAfter);
+        Posted.Add((organizationId, text, linkUrl, title));
+        return NetworkOutcome<string>.Success("urn:li:share:70000" + Posted.Count);
+    }
+    public async Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string postUrn, CancellationToken ct) { await Seen(refreshToken, ct); Deleted.Add(postUrn); return NetworkOutcome<bool>.Success(true); }
+}
+
+public sealed class FakeTikTokOAuth(IAppCredentials apps) : ITikTokOAuth
+{
+    public string? ClientIdUsed;
+    public async Task<string?> BuildAuthorizeUrlAsync(string state, string codeChallenge, CancellationToken ct)
+    {
+        var app = await apps.ResolveAsync(SocialNetworkKeys.TikTok, ct);
+        ClientIdUsed = app?.ClientId;
+        return app is null ? null : $"https://tiktok.test/authorize?client_key={app.ClientId}&state={state}&code_challenge={codeChallenge}";
+    }
+    public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(NetworkOutcome<string>.Success("TT-REFRESH-1"));
+}
+
+/// <summary>TikTok's posting: its refresh token may be replaced on use (like X's), an unaudited client is forced private.</summary>
+public sealed class FakeTikTokClient(CredentialRotation rotation, IAppCredentials apps, SocialOptions settings) : ITikTokClient
+{
+    public string Current { get; set; } = "TT-REFRESH-1";
+    public int Rotations;
+    public NetworkError? PostError { get; set; }
+    public List<(string Caption, bool Private, long Size)> Posted { get; } = [];
+    public List<string> TokensSeen { get; } = [];
+    public List<string?> AppsSeen { get; } = [];
+    public List<long> Progress { get; } = [];
+
+    private async Task<NetworkOutcome<T>?> Spend<T>(string token, CancellationToken ct)
+    {
+        TokensSeen.Add(token);
+        AppsSeen.Add((await apps.ResolveAsync(SocialNetworkKeys.TikTok, ct))?.ClientId);
+        if (token != Current) return NetworkOutcome<T>.Fail(NetworkErrorKind.Token, "TikTok refused the account's access.");
+        Current = "TT-REFRESH-" + (++Rotations + 1);
+        rotation.Set(Current);
+        return null;
+    }
+
+    public async Task<NetworkOutcome<TikTokUser>> GetUserAsync(string refreshToken, CancellationToken ct) =>
+        await Spend<TikTokUser>(refreshToken, ct) ?? NetworkOutcome<TikTokUser>.Success(new TikTokUser("open-1", "newsroom_tt"));
+
+    public async Task<NetworkOutcome<TikTokPosted>> PostVideoAsync(TikTokPost post, CancellationToken ct)
+    {
+        if (await Spend<TikTokPosted>(post.RefreshToken, ct) is { } refused) return refused;
+        if (PostError is { } e) return NetworkOutcome<TikTokPosted>.Fail(e.Kind, e.Message, e.RetryAfter);
+        var file = await post.OpenAt(0, ct);
+        if (!file.Ok) return NetworkOutcome<TikTokPosted>.Fail(file.Error!.Kind, file.Error.Message);
+        var size = file.Value!.Length;
+        await file.Value.DisposeAsync();
+        if (post.Progress is { } progress) { await progress(size, ct); Progress.Add(size); }
+        Posted.Add((post.Caption, post.Private, size));
+        return NetworkOutcome<TikTokPosted>.Success(new TikTokPosted("pub-" + Posted.Count, "76000" + Posted.Count, null, !post.Private && !settings.TikTok.Audited));
+    }
 }
 
 public sealed class FakeEvents : IIntegrationEvents
@@ -356,6 +444,13 @@ public sealed class Harness : IDisposable
     public FakeXOAuth XOAuth { get; } = new();
     public FakeInstagramClient InstagramApi { get; } = new();
     public FakeInstagramOAuth InstagramOAuth { get; } = new();
+    public AppSelection Selection { get; } = new();
+    public FakeLinkedInClient LinkedInApi { get; }
+    public FakeLinkedInOAuth LinkedInOAuth { get; }
+    public FakeTikTokClient TikTokApi { get; }
+    public FakeTikTokOAuth TikTokOAuth { get; }
+    public EfRepository<SocialDbContext, TenantApp> TenantApps { get; }
+    public AppCredentials AppCreds { get; }
     public FakeYouTubeOAuth YouTubeOAuth { get; } = new();
     public IAccessScopes Access { get; } = Substitute.For<IAccessScopes>();
     public FakeEvents Events { get; } = new();
@@ -365,7 +460,9 @@ public sealed class Harness : IDisposable
     public SocialOptions Settings { get; } = new() { SiteBaseUrl = "https://news.test", Facebook = { AppId = "1234", AppSecret = "fake-app-secret", RedirectUri = "https://app.test/social/oauth/facebook" },
         YouTube = { ClientId = "client-1", ClientSecret = "fake-client-secret", RedirectUri = "https://app.test/social/oauth/youtube" },
         X = { ClientId = "x-client", ClientSecret = "fake-x-secret", RedirectUri = "https://app.test/social/oauth/x" },
-        Instagram = { RedirectUri = "https://app.test/social/oauth/instagram" } };
+        Instagram = { RedirectUri = "https://app.test/social/oauth/instagram" },
+        LinkedIn = { ClientId = "li-client", ClientSecret = "fake-li-secret", RedirectUri = "https://app.test/social/oauth/linkedin" },
+        TikTok = { ClientId = "tt-client", ClientSecret = "fake-tt-secret", RedirectUri = "https://app.test/social/oauth/tiktok", StatusPollSeconds = 0 } };
 
     public EfRepository<SocialDbContext, SocialAccount> Accounts { get; }
     public EfRepository<SocialDbContext, SocialPost> Posts { get; }
@@ -394,14 +491,17 @@ public sealed class Harness : IDisposable
             .Returns(call => Approvers.Contains((string)call[0]));
         Identities.ClientIdOf("social").Returns(Engine);
         Context = _db.For(Tenant);
-        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); Videos = new(Context); Metrics = new(Context); Comments = new(Context); Usage = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
+        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); Videos = new(Context); Metrics = new(Context); Comments = new(Context); Usage = new(Context); SettingsRepo = new(Context); TenantApps = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
+        AppCreds = new AppCredentials(Selection, TenantApps, Secrets, Options);
         XApi = new FakeXClient(Rotation);
-        Networks = new SocialNetworks([Telegram, Facebook, new YouTubeNetwork(YouTube, VideoFiles), new XNetwork(XApi, VideoFiles, Options), new InstagramNetwork(InstagramApi, Options)]);
+        LinkedInApi = new FakeLinkedInClient(AppCreds); LinkedInOAuth = new FakeLinkedInOAuth(AppCreds);
+        TikTokApi = new FakeTikTokClient(Rotation, AppCreds, Settings); TikTokOAuth = new FakeTikTokOAuth(AppCreds);
+        Networks = new SocialNetworks([Telegram, Facebook, new YouTubeNetwork(YouTube, VideoFiles), new XNetwork(XApi, VideoFiles, Options), new InstagramNetwork(InstagramApi, Options), new LinkedInNetwork(LinkedInApi), new TikTokNetwork(TikTokApi, VideoFiles, Options)]);
         AuditTrail = new AuditTrail(Audit, Access, Clock);
-        Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal, Rotation);
+        Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal, Rotation, Selection);
     }
 
     /// <summary>Another replica: its own context over the same database.</summary>
@@ -445,12 +545,34 @@ public sealed class Harness : IDisposable
     public GetVideoHandler GetVideo() => new(Posts, Videos, Accounts, Options);
     public ListVideosHandler ListVideos() => new(Posts, Videos, Accounts, Options);
     public ListEmbedsHandler ListEmbeds() => new(Posts, Videos, Options);
-    public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
-    public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Access, Clock);
-    public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail, Leases, Options);
+    public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, AppStarter, Options, Access, Clock);
+    public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Selection, Access, Clock);
+    public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail, Leases, Options, Selection);
     public GetReadinessHandler Readiness() => new(Legal, Options, Networks, Apps, Budget);
-    public StartXHandler StartX() => new(XOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
-    public CompleteXHandler CompleteX() => new(XOAuth, Secrets, States, Connector, Access, Clock);
+    public StartXHandler StartX() => new(XOAuth, Secrets, States, AppStarter, Options, Access, Clock);
+    public CompleteXHandler CompleteX() => new(XOAuth, Secrets, States, Connector, Selection, Access, Clock);
+    public AppStart AppStarter => new(Connector, Apps, TenantApps, Options, Selection);
+    public LinkedInOrganizations LiOrganizations => new(LinkedInApi, Connector, Secrets, States, Clock);
+    public StartLinkedInHandler StartLinkedIn() => new(LinkedInOAuth, Secrets, States, AppStarter, Options, Access, Clock);
+    public CompleteLinkedInHandler CompleteLinkedIn() => new(LinkedInOAuth, Secrets, States, LiOrganizations, Selection, Access, Clock);
+    public SelectLinkedInOrganizationHandler SelectLinkedIn() => new(Secrets, States, LiOrganizations, Selection, Access, Clock);
+    public StartTikTokHandler StartTikTok() => new(TikTokOAuth, Secrets, States, AppStarter, Options, Access, Clock);
+    public CompleteTikTokHandler CompleteTikTok() => new(TikTokOAuth, Secrets, States, Connector, Selection, Access, Clock);
+    public SetOwnAppHandler SetOwnApp() => new(TenantApps, Accounts, Secrets, AuditTrail, Access, Options, Clock);
+    public RemoveOwnAppHandler RemoveOwnApp() => new(TenantApps, Accounts, Secrets, AuditTrail, Access);
+    public ListOwnAppsHandler ListOwnApps() => new(TenantApps, Options);
+    public async Task<SocialAccount> ConnectedLinkedInAsync(string refresh = "LI-REFRESH-1", string org = "5001", bool ownApp = false)
+    {
+        var result = await Connector.ConnectAsync(SocialNetworkKeys.LinkedIn, refresh, org, default, ownApp);
+        Assert.True(result.IsSuccess, string.Join(";", result.Errors));
+        return (await Accounts.GetByIdAsync(result.Value.Id))!;
+    }
+    public async Task<SocialAccount> ConnectedTikTokAsync(bool ownApp = false)
+    {
+        var result = await Connector.ConnectAsync(SocialNetworkKeys.TikTok, TikTokApi.Current, "", default, ownApp);
+        Assert.True(result.IsSuccess, string.Join(";", result.Errors));
+        return (await Accounts.GetByIdAsync(result.Value.Id))!;
+    }
     public InstagramAccounts IgAccounts => new(InstagramOAuth, Connector, Secrets, States, Clock);
     public StartInstagramHandler StartInstagram() => new(InstagramOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public CompleteInstagramHandler CompleteInstagram() => new(InstagramOAuth, Secrets, States, IgAccounts, Access, Clock);

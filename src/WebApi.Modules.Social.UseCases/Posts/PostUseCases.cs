@@ -63,7 +63,7 @@ public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks
         // Not "forbidden": the caller may not know the account exists, but they hold social.publish, so say what is wrong.
         if (!account.MayPost(me)) return Result<PostDto>.Forbidden("You may not post to this account.");
         if (!account.CanPublish) return Result<PostDto>.Conflict("This account is not connected: connect it again first.");
-        if (account.Network == SocialNetworkKeys.YouTube) return Result<PostDto>.Invalid(new ValidationError("A YouTube account takes a video: make a video draft on the Videos page."));
+        if (SocialNetworkKeys.IsVideo(account.Network)) return Result<PostDto>.Invalid(new ValidationError("A YouTube or TikTok account takes a video: make a video draft on the Videos page."));
         var provider = networks.Get(account.Network);
         if (provider is null) return Result<PostDto>.Conflict($"The network '{account.Network}' is not available.");
 

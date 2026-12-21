@@ -35,10 +35,19 @@ public static class InfrastructureServiceExtensions
         services.AddHttpClient(YouTubeNetwork.SourceClientName, http => http.Timeout = TimeSpan.FromMinutes(30)).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHttpClient(XNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
+        services.AddHttpClient(LinkedInNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
+        // The video upload sends chunks of megabytes.
+        services.AddHttpClient(TikTokNetwork.ClientName, http => http.Timeout = TimeSpan.FromMinutes(5)).RemoveAllLoggers();
         services.AddHttpClient(SocialGateway.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20)).RemoveAllLoggers();
 
         services.AddScoped<ISocialNetwork, TelegramNetwork>();
         services.AddScoped<ISocialNetwork, FacebookNetwork>();
+        services.AddScoped<ISocialNetwork, LinkedInNetwork>();
+        services.AddScoped<ILinkedInOAuth, LinkedInOAuth>();
+        services.AddScoped<ILinkedInClient, LinkedInClient>();
+        services.AddScoped<ISocialNetwork, TikTokNetwork>();
+        services.AddScoped<ITikTokOAuth, TikTokOAuth>();
+        services.AddScoped<ITikTokClient, TikTokClient>();
         services.AddScoped<IAccountLeases, Data.AccountLeases>();
         services.AddScoped<IUsageCounter, Data.UsageCounter>();
         services.AddScoped<FacebookOAuth>();

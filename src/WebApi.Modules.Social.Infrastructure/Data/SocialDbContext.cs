@@ -35,6 +35,7 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
     public DbSet<AppliedCommand> AppliedCommands => Set<AppliedCommand>();
     public DbSet<SocialRule> Rules => Set<SocialRule>();
+    public DbSet<TenantApp> TenantApps => Set<TenantApp>();
     public DbSet<PlatformSettings> Settings => Set<PlatformSettings>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)

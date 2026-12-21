@@ -24,6 +24,11 @@ public sealed record EmbedDto(Guid PostId, string StoryId, string Culture, strin
 
 public static class VideoViews
 {
+    /// <summary>The message when the description (with the link) is too long for the network, else null. YouTube counts UTF-8 bytes; TikTok characters.</summary>
+    public static string? TooLong(string network, string text, SocialOptions o) => network == SocialNetworkKeys.TikTok
+        ? (Core.Text.TeaserText.Count(text) > o.TikTok.CaptionLimit ? $"The caption is too long: TikTok takes {o.TikTok.CaptionLimit} characters with the link. Shorten it." : null)
+        : (PostVideo.DescriptionSize(text) > PostVideo.DescriptionBytes ? $"The description is too long: YouTube takes {PostVideo.DescriptionBytes} bytes with the link. Shorten it." : null);
+
     public static bool Embeddable(PostVideo video) => video.ActualPrivacy is VideoPrivacy.Public or VideoPrivacy.Unlisted;
 
     public static string? Reason(PostVideo video) =>
@@ -39,7 +44,7 @@ public static class VideoViews
     /// <summary>The embed of a video that is on YouTube and whose post was not deleted; null otherwise.</summary>
     public static EmbedDto? Embed(SocialPost post, PostVideo? video, YouTubeOptions o)
     {
-        if (video?.VideoId is null || post.State != SocialPostState.Posted) return null;
+        if (post.Network != SocialNetworkKeys.YouTube || video?.VideoId is null || post.State != SocialPostState.Posted) return null;
         var a = Announcement(post, video, o);
         return new EmbedDto(a.PostId, a.StoryId, a.Culture, a.VideoId, a.Title, a.WatchUrl, a.EmbedUrl, a.Html, a.Privacy, a.Embeddable, a.Reason);
     }

@@ -15,6 +15,8 @@ public static class AuditActions
     public const string RuleDeleted = "rule.deleted";
     public const string PostDrafted = "post.drafted";
     public const string RuleSkipped = "rule.skipped";
+    public const string OwnAppSet = "app.own-set";
+    public const string OwnAppRemoved = "app.own-removed";
     public const string PostScheduled = "post.scheduled";
     public const string PostCancelled = "post.cancelled";
     public const string PostRetryScheduled = "post.retry-scheduled";

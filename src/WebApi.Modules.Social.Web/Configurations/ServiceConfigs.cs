@@ -45,6 +45,10 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Accounts.CredentialRotation>();
         services.AddScoped<UseCases.Accounts.AccountCredentials>();
         services.AddScoped<UseCases.Accounts.InstagramAccounts>();
+        services.AddScoped<UseCases.Accounts.LinkedInOrganizations>();
+        services.AddScoped<UseCases.Ports.AppSelection>();
+        services.AddScoped<UseCases.Ports.IAppCredentials, UseCases.Accounts.AppCredentials>();
+        services.AddScoped<UseCases.Accounts.AppStart>();
         services.AddScoped<UseCases.Stats.UsageBudget>();
         services.AddScoped<UseCases.Stats.CommentPurger>();
 

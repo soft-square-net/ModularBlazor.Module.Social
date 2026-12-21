@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Social.Core;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -14,8 +15,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 /// first; X returns a <em>new</em> refresh token each time and the old one stops working, so the new one is handed to <see cref="CredentialRotation"/> at once
 /// and the caller saves it. Tokens go in the Authorization header only; failure messages are cleaned of them.
 /// </summary>
-public sealed class XClient(IHttpClientFactory clients, IOptions<SocialOptions> options, CredentialRotation rotation, ILogger<XClient> log) : IXClient
+public sealed class XClient(IHttpClientFactory clients, IOptions<SocialOptions> options, CredentialRotation rotation, ILogger<XClient> log, IAppCredentials? apps = null) : IXClient
 {
+    private string? _secret; // the secret of the app in use, only to clean it out of messages
     public async Task<NetworkOutcome<XUser>> GetMeAsync(string refreshToken, CancellationToken ct)
     {
         var call = await CallAsync(refreshToken, HttpMethod.Get, "users/me", null, ct);
@@ -111,14 +113,17 @@ public sealed class XClient(IHttpClientFactory clients, IOptions<SocialOptions> 
     private async Task<NetworkOutcome<string>> AccessTokenAsync(string refreshToken, CancellationToken ct)
     {
         var o = options.Value.X;
+        var app = await NetworkHttp.AppAsync(apps, options.Value, SocialNetworkKeys.X, ct);
+        if (app is null) return NetworkOutcome<string>.Fail(NetworkErrorKind.Rejected, NetworkHttp.NoApp);
+        _secret = app.ClientSecret;
         NetworkReply reply;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, o.TokenUrl)
             {
-                Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken, ["client_id"] = o.ClientId })
+                Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken, ["client_id"] = app.ClientId })
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(o.ClientId + ":" + o.ClientSecret)));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(app.ClientId + ":" + app.ClientSecret)));
             reply = await NetworkHttp.SendAsync(clients.CreateClient(XNetwork.ClientName), request, ct);
         }
         catch (NetworkDown)
@@ -155,7 +160,7 @@ public sealed class XClient(IHttpClientFactory clients, IOptions<SocialOptions> 
         if (reply.IsSuccess && reply.Json is not null && NetworkHttp.Child(reply.Json.RootElement, "errors") is null) return NetworkOutcome<JsonDocument>.Success(reply.Json);
 
         var root = reply.Json?.RootElement;
-        var detail = Redact.Secrets(NetworkHttp.String(root, "detail") ?? NetworkHttp.String(root, "title"), accessToken, refreshToken, o.ClientSecret);
+        var detail = Redact.Secrets(NetworkHttp.String(root, "detail") ?? NetworkHttp.String(root, "title"), accessToken, refreshToken, _secret ?? o.ClientSecret);
         log.LogWarning("X error {Status}", reply.Status);
         if (reply.Status >= 500) return NetworkOutcome<JsonDocument>.Fail(NetworkErrorKind.Unavailable, "X had a problem. Try again later.");
         if (reply.Status == 429) return NetworkOutcome<JsonDocument>.Fail(NetworkErrorKind.RateLimited, "X asks to slow down. Try again later.", reply.RetryAfter ?? TimeSpan.FromMinutes(15));

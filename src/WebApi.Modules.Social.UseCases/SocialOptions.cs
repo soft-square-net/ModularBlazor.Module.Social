@@ -26,6 +26,9 @@ public sealed class SocialOptions
     /// <summary>How long a call waits for another call on the same X account (X rotates the token on each use, so they cannot overlap) before it is told to try later.</summary>
     public int AccountLockWaitSeconds { get; set; } = 30;
     public XOptions X { get; set; } = new();
+    public LinkedInOptions LinkedIn { get; set; } = new();
+    public TikTokOptions TikTok { get; set; } = new();
+    public OwnAppOptions OwnApps { get; set; } = new();
     public InstagramOptions Instagram { get; set; } = new();
     public ApprovalOptions Approval { get; set; } = new();
     public UtmOptions Utm { get; set; } = new();
@@ -93,6 +96,65 @@ public sealed class XOptions
     public long MonthlyCapMicro => (long)(MonthlySpendCapUsd * 1_000_000m);
     public long PostCostMicro => (long)(CostPerPostUsd * 1_000_000m);
     public long ReadCostMicro => (long)(CostPerReadUsd * 1_000_000m);
+}
+
+/// <summary>Bring your own app: whether a tenant may register its own OAuth app for a network instead of using the platform's.</summary>
+public sealed class OwnAppOptions
+{
+    /// <summary>On by default. Off: the routes refuse and every account uses the platform's apps.</summary>
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>LinkedIn: a post with a link to an organization Page the connected member administers (Community Management API; every address and name here is unverified).</summary>
+public sealed class LinkedInOptions
+{
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    /// <summary>The page of the Blazor client (<c>https://host/social/oauth/linkedin</c>) that hands the code to the API; listed in the LinkedIn app.</summary>
+    public string RedirectUri { get; set; } = "";
+    public string AuthorizeUrl { get; set; } = "https://www.linkedin.com/oauth/v2/authorization";
+    public string TokenUrl { get; set; } = "https://www.linkedin.com/oauth/v2/accessToken";
+    public string ApiBaseUrl { get; set; } = "https://api.linkedin.com/rest";
+    /// <summary>The <c>LinkedIn-Version</c> header (yyyymm); LinkedIn retires versions after about a year.</summary>
+    public string ApiVersion { get; set; } = "202511";
+    /// <summary>Unverified: posting for and reading an organization needs these and an approved Community Management API product.</summary>
+    public string Scopes { get; set; } = "w_organization_social r_organization_social rw_organization_admin";
+    /// <summary>
+    /// Whether LinkedIn has approved the app's Community Management API access beyond the development tier. <b>false</b> (default): the UI says so up front
+    /// (the development tier is for testing: few members, low limits, no refresh tokens for most apps).
+    /// </summary>
+    public bool CommunityManagementApproved { get; set; }
+    public bool Configured => ClientId.Length > 0 && ClientSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+/// <summary>TikTok videos through the Content Posting API (every address and name here is unverified).</summary>
+public sealed class TikTokOptions
+{
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    /// <summary>The page of the Blazor client (<c>https://host/social/oauth/tiktok</c>); listed in the TikTok app.</summary>
+    public string RedirectUri { get; set; } = "";
+    public string AuthorizeUrl { get; set; } = "https://www.tiktok.com/v2/auth/authorize/";
+    public string TokenUrl { get; set; } = "https://open.tiktokapis.com/v2/oauth/token/";
+    public string ApiBaseUrl { get; set; } = "https://open.tiktokapis.com/v2";
+    public string Scopes { get; set; } = "user.info.basic,video.publish";
+    /// <summary>
+    /// Whether TikTok has audited the app's Content Posting API client. <b>false</b> (default): TikTok forces every post of an unaudited client to
+    /// private (only the account holder sees it), whatever is asked, and the UI says so before anyone uploads.
+    /// </summary>
+    public bool Audited { get; set; }
+    public string DefaultPrivacy { get; set; } = "private";
+    public bool RequiresApproval { get; set; } = true;
+    public bool AuthorMayApprove { get; set; }
+    /// <summary>One upload chunk in MiB (unverified: TikTok takes chunks of 5 to 64 MiB, the last up to 128).</summary>
+    public int ChunkMegabytes { get; set; } = 10;
+    public int MaxVideoMegabytes { get; set; } = 1024;
+    /// <summary>Waits and looks at the publish status after the upload.</summary>
+    public int StatusPollSeconds { get; set; } = 5;
+    public int StatusPollAttempts { get; set; } = 24;
+    /// <summary>A caption's limit in characters (unverified).</summary>
+    public int CaptionLimit { get; set; } = 2200;
+    public bool Configured => ClientId.Length > 0 && ClientSecret.Length > 0 && RedirectUri.Length > 0;
 }
 
 /// <summary>Instagram (professional accounts) through the Meta business login, with the same Meta app as Facebook.</summary>

@@ -166,6 +166,16 @@
         ],
         "summary": "Start the Google sign-in for a YouTube channel (state and PKCE kept on the server).",
         "operationId": "Social_StartYouTube",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -218,6 +228,16 @@
         ],
         "summary": "Start the X sign-in (state and PKCE kept on the server).",
         "operationId": "Social_StartX",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -346,6 +366,161 @@
         }
       }
     },
+    "/api/social/accounts/linkedin/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the LinkedIn sign-in (state kept on the server). ownApp=true uses the tenant's own app.",
+        "operationId": "Social_StartLinkedIn",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/linkedin/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the LinkedIn sign-in: connects the Page, or lists the Pages to choose from.",
+        "operationId": "Social_CompleteLinkedIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteLinkedInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/linkedin/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen LinkedIn Page.",
+        "operationId": "Social_SelectLinkedInOrganization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectLinkedInOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/tiktok/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the TikTok sign-in (state and PKCE kept on the server). ownApp=true uses the tenant's own app.",
+        "operationId": "Social_StartTikTok",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/tiktok/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the TikTok sign-in: connects the account.",
+        "operationId": "Social_CompleteTikTok",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteTikTokRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/accounts/{id}/posters": {
       "put": {
         "tags": [
@@ -430,6 +605,93 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/social/apps": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The tenant's own apps (bring your own app). A secret is never returned.",
+        "operationId": "Social_ListOwnApps",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnAppDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/apps/{network}": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Register the tenant's own app for a network (the secret is stored protected and never shown).",
+        "operationId": "Social_SetOwnApp",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAppDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Remove the tenant's own app and forget its secret.",
+        "operationId": "Social_RemoveOwnApp",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -1318,6 +1580,10 @@
               "null",
               "string"
             ]
+          },
+          "ownApp": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1414,6 +1680,36 @@
         }
       },
       "CompleteInstagramRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteLinkedInRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteTikTokRequest": {
         "required": [
           "code",
           "state"
@@ -1743,6 +2039,69 @@
           }
         }
       },
+      "LinkedInCompleteDto": {
+        "required": [
+          "state",
+          "account",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedInOrganizationDto"
+            }
+          }
+        }
+      },
+      "LinkedInOrganizationDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkedInStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "communityManagementApproved"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "communityManagementApproved": {
+            "type": "boolean"
+          }
+        }
+      },
       "NetworkLimit": {
         "required": [
           "network",
@@ -1809,6 +2168,47 @@
           "comments": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "OwnAppDto": {
+        "required": [
+          "network",
+          "registered",
+          "clientId",
+          "setAt",
+          "setBy",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "setBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
           }
         }
       },
@@ -2237,6 +2637,26 @@
           "instagramAppReviewed": {
             "type": "boolean",
             "default": false
+          },
+          "linkedInAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "linkedInCommunityManagementApproved": {
+            "type": "boolean",
+            "default": false
+          },
+          "tikTokAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "tikTokAudited": {
+            "type": "boolean",
+            "default": false
+          },
+          "ownAppsAllowed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2428,6 +2848,21 @@
           }
         }
       },
+      "SelectLinkedInOrganizationRequest": {
+        "required": [
+          "state",
+          "organizationId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          }
+        }
+      },
       "SendRequest": {
         "required": [
           "text"
@@ -2439,6 +2874,21 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SetOwnAppRequest": {
+        "required": [
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
           }
         }
       },
@@ -2647,6 +3097,25 @@
           }
         }
       },
+      "TikTokStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "audited"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "audited": {
+            "type": "boolean"
+          }
+        }
+      },
       "UpdateSettingsRequest": {
         "required": [
           "contactMailbox"
@@ -2822,6 +3291,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "network": {
+            "type": "string",
+            "default": "youtube"
           }
         }
       },

@@ -28,7 +28,8 @@ public sealed class PostVideo : AggregateRoot<Guid>, ITenantOwned
     public const int SourceLength = 2000;
     public const int CategoryLength = 10;
     public const int LanguageLength = 20;
-    public const int VideoIdLength = 20;
+    /// <summary>A YouTube video id is 11 characters; a TikTok post or publish id is longer.</summary>
+    public const int VideoIdLength = 80;
     public const int SessionRefLength = 4000;
 
     private PostVideo() { } // EF Core
@@ -115,9 +116,10 @@ public sealed class PostVideo : AggregateRoot<Guid>, ITenantOwned
         return old;
     }
 
-    public string? Uploaded(string videoId, VideoPrivacy actual, DateTimeOffset now)
+    public string? Uploaded(string videoId, VideoPrivacy actual, DateTimeOffset now, bool youtube = true)
     {
-        if (!YouTubeEmbed.IsVideoId(videoId)) throw new DomainException("YouTube returned something that is not a video id.");
+        if (youtube ? !YouTubeEmbed.IsVideoId(videoId) : string.IsNullOrWhiteSpace(videoId) || videoId.Length > VideoIdLength)
+            throw new DomainException("The network returned something that is not a video id.");
         var old = UploadSessionRef;
         VideoId = videoId;
         ActualPrivacy = actual;

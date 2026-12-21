@@ -159,6 +159,92 @@
                 disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.InstagramAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect Instagram"]</button>
       </div>
     </section>
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["LinkedIn Page"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["You sign in at LinkedIn and allow the app to post for a Page you administer. A post is its text with the story's link as a card. The refresh token is stored protected and is never shown."]
+      </p>
+      @if (_readiness is { LinkedInAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["LinkedIn is not set up on this platform yet (the platform's LinkedIn app)."]</p>
+      }
+      @if (_readiness is { LinkedInCommunityManagementApproved: not true })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @L["LinkedIn has not approved the app for the Community Management API yet. Until it does, LinkedIn may refuse to give the app access to Pages or to post for them, and the connection may fail. Approval is a review by LinkedIn and can take a long time."]
+        </p>
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => ConnectLinkedInAsync(false)"
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.LinkedInAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect LinkedIn"]</button>
+        @if (_ownAppsAllowed && OwnApp("linkedin") is { Registered: true })
+        {
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => ConnectLinkedInAsync(true)" disabled="@(Busy || !_canConnect)">@L["Connect with my own app"]</button>
+        }
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["TikTok account"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["You sign in at TikTok and allow the app to post videos for you. A TikTok post is a video and is made on the Videos page. The refresh token is stored protected and is never shown."]
+      </p>
+      @if (_readiness is { TikTokAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["TikTok is not set up on this platform yet (the platform's TikTok app)."]</p>
+      }
+      @if (_readiness is { TikTokAudited: not true })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @L["TikTok keeps every video posted through an app it has not audited private, whatever privacy you choose. Until the app is audited, a video posted here is visible only to the account's owner, who can make it public in TikTok."]
+        </p>
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => ConnectTikTokAsync(false)"
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.TikTokAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect TikTok"]</button>
+        @if (_ownAppsAllowed && OwnApp("tiktok") is { Registered: true })
+        {
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => ConnectTikTokAsync(true)" disabled="@(Busy || !_canConnect)">@L["Connect with my own app"]</button>
+        }
+      </div>
+    </section>
+
+    @if (_ownAppsAllowed)
+    {
+      <section class="mud-paper mud-elevation-1 social-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Bring your own app"]</h2>
+        <p class="mud-typography mud-typography-body2 social-muted">
+          @L["Instead of the platform's app, an account can sign in through an app your organisation registered itself with the network. You enter its client id and secret here (the secret is stored protected and never shown again) and add this platform's redirect addresses to your app."]
+        </p>
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @L["With your own app, your organisation, not the platform, answers for the app's review by the network and for the network's terms. The platform's signer check does not apply to your own app, and the network's limits apply to your app, not the platform's."]
+        </p>
+        @foreach (var own in _ownApps ?? [])
+        {
+          <form autocomplete="off" class="social-own-app" @onsubmit="() => SaveOwnAppAsync(own.Network)" @onsubmit:preventDefault>
+            <h3 class="mud-typography mud-typography-subtitle1">@NetworkName(own.Network)</h3>
+            <div class="social-grid">
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="social-app-id-@own.Network">@L["Client id"]</label>
+                <input id="social-app-id-@own.Network" class="mud-input-slot" dir="ltr" autocomplete="off" @bind="_appIds[own.Network]" />
+              </div>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="social-app-secret-@own.Network">@L["Client secret"]</label>
+                <input id="social-app-secret-@own.Network" class="mud-input-slot" type="password" dir="ltr" autocomplete="new-password" @bind="_appSecrets[own.Network]" />
+              </div>
+            </div>
+            <div class="social-actions">
+              <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@(own.Registered ? L["Replace"] : L["Save"])</button>
+              @if (own.Registered)
+              {
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => RemoveOwnAppAsync(own.Network)" disabled="@Busy">@L["Remove"]</button>
+              }
+            </div>
+          </form>
+        }
+      </section>
+    }
+
   }
 
   <section class="mud-paper mud-elevation-1 social-card">
@@ -176,7 +262,7 @@
       <div class="social-table-scroll">
         <table class="social-table">
           <thead>
-            <tr><th>@L["Network"]</th><th>@L["Account"]</th><th>@L["Status"]</th><th>@L["Token"]</th><th>@L["Connected by"]</th><th></th></tr>
+            <tr><th>@L["Network"]</th><th>@L["Account"]</th><th>@L["Status"]</th><th>@L["App"]</th><th>@L["Token"]</th><th>@L["Connected by"]</th><th></th></tr>
           </thead>
           <tbody>
             @foreach (var account in _accounts)
@@ -192,6 +278,7 @@
                     <div class="mud-typography mud-typography-caption social-error"><bdi>@account.LastError</bdi></div>
                   }
                 </td>
+                <td>@(account.OwnApp == true ? L["Your own app"] : L["Platform app"])</td>
                 <td>@(account.HasToken ? L["Stored (hidden)"] : "—")</td>
                 <td>@Who(account.ConnectedBy) <span class="social-muted">@When(account.ConnectedAt)</span></td>
                 <td>
@@ -225,6 +312,11 @@
   private string? _botToken;
   private string? _channel;
   private Guid? _confirming;
+  private IReadOnlyList<OwnAppDto>? _ownApps;
+  private readonly Dictionary<string, string?> _appIds = [];
+  private readonly Dictionary<string, string?> _appSecrets = [];
+  private bool _ownAppsAllowed => _readiness?.OwnAppsAllowed == true;
+  private OwnAppDto? OwnApp(string network) => _ownApps?.FirstOrDefault(a => a.Network == network);
 
   private bool _canConnect => _readiness?.CanConnect == true;
   private bool _telegramAvailable => _readiness?.TelegramAvailable == true;
@@ -240,6 +332,11 @@
     _readiness = await Api.GetReadinessAsync();
     _accounts = await Api.ListAccountsAsync();
     await LoadNamesAsync(_accounts.Select(a => a.ConnectedBy));
+    if (_readiness.OwnAppsAllowed == true)
+    {
+      _ownApps = [.. await Api.ListOwnAppsAsync()];
+      foreach (var own in _ownApps) { _appIds[own.Network] = own.ClientId; _appSecrets[own.Network] = null; }
+    }
   });
 
   private async Task ConnectTelegramAsync()
@@ -271,6 +368,37 @@
   {
     var start = await Api.StartXAsync();
     Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to X; it comes back to /social/oauth/x
+  });
+
+  private Task ConnectLinkedInAsync(bool ownApp) => RunAsync(async () =>
+  {
+    var start = await Api.StartLinkedInAsync(ownApp);
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to LinkedIn; it comes back to /social/oauth/linkedin
+  });
+
+  private Task ConnectTikTokAsync(bool ownApp) => RunAsync(async () =>
+  {
+    var start = await Api.StartTikTokAsync(ownApp);
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to TikTok; it comes back to /social/oauth/tiktok
+  });
+
+  private async Task SaveOwnAppAsync(string network)
+  {
+    var id = _appIds.GetValueOrDefault(network)?.Trim() ?? "";
+    var secret = _appSecrets.GetValueOrDefault(network) ?? "";
+    var ok = await RunAsync(async () => await Api.SetOwnAppAsync(network, new SetOwnAppRequest { ClientId = id, ClientSecret = secret }),
+      async () =>
+      {
+        await MudTail.ToastAsync(L["Your app is saved."], "success");
+        await LoadAsync();
+      });
+    _appSecrets[network] = null; // write-only: the box never keeps it, whatever the answer
+  }
+
+  private Task RemoveOwnAppAsync(string network) => RunAsync(async () => await Api.RemoveOwnAppAsync(network), async () =>
+  {
+    await MudTail.ToastAsync(L["Your app is removed and its secret forgotten."], "success");
+    await LoadAsync();
   });
 
   private Task ConnectInstagramAsync() => RunAsync(async () =>

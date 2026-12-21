@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Social.Core;
 using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -11,14 +12,14 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 /// The X sign-in's server side (OAuth 2.0 authorization code with PKCE, a confidential client): the authorize address and the code exchange. The client secret
 /// goes in the Basic header and the code and verifier in a POST body, never in an address; failure messages are cleaned. Only the refresh token is kept.
 /// </summary>
-public sealed class XOAuth(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<XOAuth> log) : IXOAuth
+public sealed class XOAuth(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<XOAuth> log, IAppCredentials? apps = null) : IXOAuth
 {
-    public string BuildAuthorizeUrl(string state, string codeChallenge)
+    public string BuildAuthorizeUrl(string state, string codeChallenge, string? clientId = null)
     {
         var o = options.Value.X;
         var query = new Dictionary<string, string>
         {
-            ["response_type"] = "code", ["client_id"] = o.ClientId, ["redirect_uri"] = o.RedirectUri, ["scope"] = o.Scopes, ["state"] = state,
+            ["response_type"] = "code", ["client_id"] = clientId ?? o.ClientId, ["redirect_uri"] = o.RedirectUri, ["scope"] = o.Scopes, ["state"] = state,
             ["code_challenge"] = codeChallenge, ["code_challenge_method"] = "S256"
         };
         return o.AuthorizeUrl + "?" + string.Join('&', query.Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value)}"));
@@ -27,6 +28,8 @@ public sealed class XOAuth(IHttpClientFactory clients, IOptions<SocialOptions> o
     public async Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
     {
         var o = options.Value.X;
+        var app = await NetworkHttp.AppAsync(apps, options.Value, SocialNetworkKeys.X, ct);
+        if (app is null) return NetworkOutcome<string>.Fail(NetworkErrorKind.Rejected, NetworkHttp.NoApp);
         NetworkReply reply;
         try
         {
@@ -34,10 +37,10 @@ public sealed class XOAuth(IHttpClientFactory clients, IOptions<SocialOptions> o
             {
                 Content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = codeVerifier, ["client_id"] = o.ClientId, ["redirect_uri"] = o.RedirectUri
+                    ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = codeVerifier, ["client_id"] = app.ClientId, ["redirect_uri"] = o.RedirectUri
                 })
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(o.ClientId + ":" + o.ClientSecret)));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(app.ClientId + ":" + app.ClientSecret)));
             reply = await NetworkHttp.SendAsync(clients.CreateClient(XNetwork.ClientName), request, ct);
         }
         catch (NetworkDown)

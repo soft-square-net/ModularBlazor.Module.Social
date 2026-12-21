@@ -33,7 +33,17 @@ public sealed class SocialRoutes : ICarterModule
         Accounts.StartInstagram.Map(accounts);
         Accounts.CompleteInstagram.Map(accounts);
         Accounts.SelectInstagramAccount.Map(accounts);
+        Accounts.StartLinkedIn.Map(accounts);
+        Accounts.CompleteLinkedIn.Map(accounts);
+        Accounts.SelectLinkedInOrganization.Map(accounts);
+        Accounts.StartTikTok.Map(accounts);
+        Accounts.CompleteTikTok.Map(accounts);
         Accounts.SetPosters.Map(accounts);
+
+        var apps = app.MapGroup("/apps").WithTags("Accounts").AddEndpointFilter<SocialProblemsFilter>();
+        Accounts.ListOwnApps.Map(apps);
+        Accounts.SetOwnApp.Map(apps);
+        Accounts.RemoveOwnApp.Map(apps);
         Accounts.Disconnect.Map(accounts);
 
         var settings = app.MapGroup("/settings").WithTags("Settings").AddEndpointFilter<SocialProblemsFilter>();

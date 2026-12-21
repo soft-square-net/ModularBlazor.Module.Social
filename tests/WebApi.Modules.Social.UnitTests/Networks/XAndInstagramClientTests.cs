@@ -129,7 +129,7 @@ public class XClientTests
         Assert.Equal(NetworkErrorKind.Token, result.Error!.Kind);
         Assert.DoesNotContain(Refresh, result.Error.Message + log.All);
         Assert.DoesNotContain(Secret, result.Error.Message + log.All);
-        var down = await new XClient(new StubClients(new DownHandler()), Options.Create(new SocialOptions()), new CredentialRotation(), new CapturingLogger<XClient>()).GetMeAsync(Refresh, default);
+        var down = await new XClient(new StubClients(new DownHandler()), Options.Create(new SocialOptions { X = { ClientId = "c", ClientSecret = Secret, TokenUrl = "https://x-token.test/t" } }), new CredentialRotation(), new CapturingLogger<XClient>()).GetMeAsync(Refresh, default);
         Assert.Equal(NetworkErrorKind.Unavailable, down.Error!.Kind);
     }
 

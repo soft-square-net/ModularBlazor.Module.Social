@@ -29,7 +29,9 @@ public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions
             string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl, await apps.MailboxSetAsync(ct), status.PlatformAppsComplete,
             networks.Get(SocialNetworkKeys.YouTube) is not null && o.YouTube.Configured, o.YouTube.ApiProjectAudited,
             networks.Get(SocialNetworkKeys.X) is not null && o.X.Configured, o.X.CostPerPostUsd, o.X.MonthlySpendCapUsd, await budget.UsedAsync(SocialNetworkKeys.X, ct) / 1_000_000m,
-            networks.Get(SocialNetworkKeys.Instagram) is not null && o.Instagram.Configured(o.Facebook), o.Instagram.AppReviewed);
+            networks.Get(SocialNetworkKeys.Instagram) is not null && o.Instagram.Configured(o.Facebook), o.Instagram.AppReviewed,
+            networks.Get(SocialNetworkKeys.LinkedIn) is not null && o.LinkedIn.Configured, o.LinkedIn.CommunityManagementApproved,
+            networks.Get(SocialNetworkKeys.TikTok) is not null && o.TikTok.Configured, o.TikTok.Audited, o.OwnApps.Enabled);
     }
 }
 

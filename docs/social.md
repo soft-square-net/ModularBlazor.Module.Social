@@ -103,6 +103,12 @@ including failed ones and the connect call). X's length rules are only in `XText
 address on an allowed host) through `IInstagramClient`: create the media container, poll `status_code`, publish. Calls on an X account run one at a time under a database lease (`IAccountLeases`), and the cap is counted atomically (`IUsageCounter`). Rules skip an Instagram story with no usable image (audit `rule.skipped`). Both implement the S5 read-back (X: numbers only; Instagram: numbers and comments). Instagram's
 App Review state is the setting `Social:Instagram:AppReviewed`, shown on the Accounts page. See the README ("X and Instagram (S6)") for the settings and what is not verified.
 
+## LinkedIn, TikTok and bring your own app
+
+`LinkedInNetwork` posts text and the story link (an article card) to a Page the connected member administers (`ILinkedInClient`; the refresh token is exchanged for an access token per call). `TikTokNetwork` posts a video through `ITikTokClient` (init, chunked upload, status polling); an app TikTok has not audited can only post private, which the video shows like YouTube's private-until-audit case. TikTok rotates its refresh token, so its calls take the account lease. Neither network supports numbers or comments here.
+
+Bring your own app: a tenant registers its own client id and secret (`TenantApp`, the secret in the vault) for YouTube, X, LinkedIn or TikTok. `AppSelection` (scoped) says which app the current call uses: it is set from `SocialAccount.OwnApp` before every provider call and from the sign-in state while connecting, and `IAppCredentials` resolves the platform's or the tenant's app. The platform's signer/platform-apps mailbox gate does **not** apply to a tenant's own app; the tenant answers for that app's review and the network's terms. See the README (S7) for settings, routes and what is unverified.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

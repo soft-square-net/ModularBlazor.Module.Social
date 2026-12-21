@@ -8,10 +8,10 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases;
 /// An account as the API shows it. There is no token and no reference to one: <see cref="HasToken"/> says one is stored.
 /// </summary>
 public sealed record AccountDto(Guid Id, string Network, string ExternalId, string DisplayName, string Status, bool HasToken,
-    IReadOnlyList<string> PosterIds, string ConnectedBy, DateTimeOffset ConnectedAt, string? LastError)
+    IReadOnlyList<string> PosterIds, string ConnectedBy, DateTimeOffset ConnectedAt, string? LastError, bool OwnApp = false)
 {
     public static AccountDto From(SocialAccount a) =>
-        new(a.Id, a.Network, a.ExternalId, a.DisplayName, a.Status.ToString(), a.HasSecret, a.Posters, a.ConnectedBy, a.ConnectedAt, a.LastError);
+        new(a.Id, a.Network, a.ExternalId, a.DisplayName, a.Status.ToString(), a.HasSecret, a.Posters, a.ConnectedBy, a.ConnectedAt, a.LastError, a.OwnApp);
 }
 
 public sealed record PostDto(Guid Id, string StoryId, string Revision, string Culture, string Network, Guid AccountId, string? AccountName,
@@ -55,7 +55,8 @@ public sealed record SignerDto(string DisplayName, string? PositionTitleEn, stri
 /// <summary>What the Accounts page needs: whether Connect may be used, and which networks this platform offers.</summary>
 public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet, bool CanConnectFacebook,
     bool YouTubeAvailable = false, bool YouTubeApiAudited = false, bool XAvailable = false, decimal XCostPerPostUsd = 0, decimal XMonthlyCapUsd = 0, decimal XSpentUsd = 0,
-    bool InstagramAvailable = false, bool InstagramAppReviewed = false);
+    bool InstagramAvailable = false, bool InstagramAppReviewed = false,
+    bool LinkedInAvailable = false, bool LinkedInCommunityManagementApproved = false, bool TikTokAvailable = false, bool TikTokAudited = false, bool OwnAppsAllowed = false);
 
 /// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only).</summary>
 public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity);

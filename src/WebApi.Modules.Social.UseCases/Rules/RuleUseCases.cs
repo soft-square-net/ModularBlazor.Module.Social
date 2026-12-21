@@ -32,7 +32,7 @@ public sealed class CreateRuleHandler(IRepository<SocialRule> rules, IRepository
         var r = command.Rule;
         var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(r.AccountId), ct);
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
-        if (account.Network == Core.SocialNetworkKeys.YouTube) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube account: a video needs a file, so it is made by hand."));
+        if (Core.SocialNetworkKeys.IsVideo(account.Network)) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube or TikTok account: a video needs a file, so it is made by hand."));
         SocialRule rule;
         try { rule = SocialRule.Create(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, me, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
@@ -54,7 +54,7 @@ public sealed class UpdateRuleHandler(IRepository<SocialRule> rules, IRepository
         var r = command.Rule;
         var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(r.AccountId), ct);
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
-        if (account.Network == Core.SocialNetworkKeys.YouTube) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube account: a video needs a file, so it is made by hand."));
+        if (Core.SocialNetworkKeys.IsVideo(account.Network)) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube or TikTok account: a video needs a file, so it is made by hand."));
         try { rule.Update(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
         await rules.UpdateAsync(rule, ct);

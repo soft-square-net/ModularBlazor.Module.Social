@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 
 /// <summary>What a call came back with: the status and the body as JSON (null when it was not JSON), never the URL.</summary>
-internal readonly record struct NetworkReply(int Status, JsonDocument? Json, TimeSpan? RetryAfter)
+internal readonly record struct NetworkReply(int Status, JsonDocument? Json, TimeSpan? RetryAfter, string? ResourceId = null, string? Location = null)
 {
     public bool IsSuccess => Status is >= 200 and < 300;
 }
@@ -22,7 +22,8 @@ internal static class NetworkHttp
             JsonDocument? json = null;
             try { json = JsonDocument.Parse(body); } catch (JsonException) { }
             TimeSpan? retry = response.Headers.RetryAfter?.Delta;
-            return new NetworkReply((int)response.StatusCode, json, retry);
+            var resource = response.Headers.TryGetValues("x-restli-id", out var ids) ? ids.FirstOrDefault() : null;
+            return new NetworkReply((int)response.StatusCode, json, retry, resource, response.Headers.Location?.ToString());
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException && !ct.IsCancellationRequested)
         {
@@ -30,6 +31,13 @@ internal static class NetworkHttp
             throw new NetworkDown();
         }
     }
+
+    /// <summary>The app a call uses: the one the resolver gives (the tenant's own, or the platform's); without a resolver, the platform's from the settings.</summary>
+    public static async Task<soft.square.net.WebApi.Modules.Social.UseCases.Ports.AppCredential?> AppAsync(
+        soft.square.net.WebApi.Modules.Social.UseCases.Ports.IAppCredentials? apps, soft.square.net.WebApi.Modules.Social.UseCases.SocialOptions options, string network, CancellationToken ct) =>
+        apps is not null ? await apps.ResolveAsync(network, ct) : soft.square.net.WebApi.Modules.Social.UseCases.Accounts.AppCredentials.Platform(network, options);
+
+    public const string NoApp = "The app for this account is not available (its client id or secret is missing). Connect the account again, or register the app.";
 
     public static string? String(JsonElement? e, string name) =>
         e is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()
