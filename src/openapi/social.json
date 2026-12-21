@@ -159,6 +159,58 @@
         }
       }
     },
+    "/api/social/accounts/youtube/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Google sign-in for a YouTube channel (state and PKCE kept on the server).",
+        "operationId": "Social_StartYouTube",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/youtube/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Google sign-in: connects the channel.",
+        "operationId": "Social_CompleteYouTube",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteYouTubeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/accounts/{id}/posters": {
       "put": {
         "tags": [
@@ -606,6 +658,182 @@
         }
       }
     },
+    "/api/social/videos": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "One page of the video posts.",
+        "operationId": "Social_ListVideos",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Make a draft for a YouTube video.",
+        "operationId": "Social_CreateVideoDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/videos/embeds": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "The embeds of a story's YouTube videos.",
+        "operationId": "Social_ListEmbeds",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmbedDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/videos/{postId}": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "One video post.",
+        "operationId": "Social_GetVideo",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Change a video draft.",
+        "operationId": "Social_UpdateVideo",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/rules": {
       "get": {
         "tags": [
@@ -797,6 +1025,21 @@
           }
         }
       },
+      "CompleteYouTubeRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
       "ConnectTelegramRequest": {
         "required": [
           "botToken",
@@ -809,6 +1052,61 @@
           },
           "channelId": {
             "type": "string"
+          }
+        }
+      },
+      "EmbedDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "culture",
+          "videoId",
+          "title",
+          "watchUrl",
+          "embedUrl",
+          "html",
+          "privacy",
+          "embeddable",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "videoId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "watchUrl": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "embeddable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1261,6 +1559,14 @@
           },
           "canConnectFacebook": {
             "type": "boolean"
+          },
+          "youTubeAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "youTubeApiAudited": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1608,6 +1914,292 @@
             "type": "string"
           }
         }
+      },
+      "VideoDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "culture",
+          "accountId",
+          "accountName",
+          "state",
+          "title",
+          "description",
+          "linkUrl",
+          "tags",
+          "privacy",
+          "madeForKids",
+          "categoryId",
+          "language",
+          "sourceRef",
+          "unitId",
+          "bytesUploaded",
+          "totalBytes",
+          "videoId",
+          "actualPrivacy",
+          "privateUntilAudit",
+          "apiProjectAudited",
+          "watchUrl",
+          "embed",
+          "requiresApproval",
+          "error",
+          "dueAt",
+          "rejectionReason",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "madeForKids": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "bytesUploaded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "videoId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actualPrivacy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "privateUntilAudit": {
+            "type": "boolean"
+          },
+          "apiProjectAudited": {
+            "type": "boolean"
+          },
+          "watchUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "embed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmbedDto"
+              }
+            ]
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rejectionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VideoPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VideoRequest": {
+        "required": [
+          "storyId",
+          "culture",
+          "accountId",
+          "title",
+          "description",
+          "tags",
+          "privacy",
+          "madeForKids",
+          "sourceRef"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "privacy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "madeForKids": {
+            "type": "boolean"
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "YouTubeStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1648,6 +2240,9 @@
     },
     {
       "name": "Posts"
+    },
+    {
+      "name": "Videos"
     },
     {
       "name": "Rules"

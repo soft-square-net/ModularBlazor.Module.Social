@@ -156,6 +156,37 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
         return post;
     }
 
+    /// <summary>A draft for a YouTube video, made by a person (the video's own details are in <c>PostVideo</c>). <c>Text</c> is the description.</summary>
+    public static SocialPost VideoDraft(string storyId, string culture, Guid accountId, string description, string linkUrl, string by, string? actedBy,
+        DateTimeOffset now, bool requiresApproval, bool authorMayApprove, Guid? unitId)
+    {
+        // A story can have many videos: every draft is its own "version", so the idempotency key never joins two of them.
+        var revision = "video-" + Guid.NewGuid().ToString("N")[..16];
+        var post = Begin(storyId, revision, culture, SocialNetworkKeys.YouTube, accountId, description, linkUrl, null, by, actedBy, now);
+        post.State = SocialPostState.Draft;
+        post.Attempts = 0;
+        post.RequiresApproval = requiresApproval;
+        post.AuthorMayApprove = authorMayApprove;
+        post.UnitId = unitId;
+        return post;
+    }
+
+    /// <summary>
+    /// Something that was approved changed besides the text (the video's title, tags, privacy or file): a new text needs a
+    /// new approval, and so does this. A scheduled or approved post goes back to a draft. Only before it is sent.
+    /// </summary>
+    public void ContentChanged()
+    {
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled or SocialPostState.Approved))
+            throw new DomainException("Only a post that is not sent, and not waiting for approval, can be changed.");
+        if (RequiresApproval)
+        {
+            ApprovedAt = null; ApprovedBy = null;
+            if (State is SocialPostState.Scheduled or SocialPostState.Approved) { State = SocialPostState.Draft; DueAt = null; ClearLease(); }
+        }
+        Version++;
+    }
+
     /// <summary>Another try of a failed post, or the send of a draft, a scheduled or a cancelled one, with the text as it is now.</summary>
     public void Retry(string text, string linkUrl, string? imageUrl, string by, string? actedBy)
     {

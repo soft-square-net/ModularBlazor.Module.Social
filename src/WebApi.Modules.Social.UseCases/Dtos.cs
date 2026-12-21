@@ -52,7 +52,8 @@ public sealed record LegalEntityDto(bool IsComplete, IReadOnlyList<string> Missi
 public sealed record SignerDto(string DisplayName, string? PositionTitleEn, string? PositionTitleAr, string UnitNameEn, string UnitNameAr, string UnitRule);
 
 /// <summary>What the Accounts page needs: whether Connect may be used, and which networks this platform offers.</summary>
-public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet, bool CanConnectFacebook);
+public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet, bool CanConnectFacebook,
+    bool YouTubeAvailable = false, bool YouTubeApiAudited = false);
 
 /// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only).</summary>
 public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity);

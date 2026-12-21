@@ -114,3 +114,31 @@ public sealed class Disconnect : IEndpoint
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DisconnectAccountCommand(id), ct)).ToNoContentResult();
 }
+
+/// <summary>POST /accounts/youtube/start: the address to send the browser to (Google's sign-in), and the state it will come back with.</summary>
+public sealed class StartYouTube : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/youtube/start", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_StartYouTube")
+            .WithSummary("Start the Google sign-in for a YouTube channel (state and PKCE kept on the server).");
+
+    private static async Task<Results<Ok<YouTubeStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new StartYouTubeCommand(), ct)).ToOkResult();
+}
+
+/// <summary>POST /accounts/youtube/complete: the code and state the browser came back with (the client's callback page sends them); connects the channel.</summary>
+public sealed class CompleteYouTube : IEndpoint
+{
+    public sealed record CompleteYouTubeRequest(string Code, string State);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/youtube/complete", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_CompleteYouTube")
+            .WithSummary("Finish the Google sign-in: connects the channel.");
+
+    private static async Task<Results<Ok<AccountDto>, ProblemHttpResult>> HandleAsync(CompleteYouTubeRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CompleteYouTubeCommand(request.Code, request.State), ct)).ToOkResult();
+}

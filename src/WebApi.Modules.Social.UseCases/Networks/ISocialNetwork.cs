@@ -1,3 +1,5 @@
+using soft.square.net.WebApi.Modules.Social.Core.Posts;
+
 namespace soft.square.net.WebApi.Modules.Social.UseCases.Networks;
 
 /// <summary>Why a network call did not work, for the caller to decide what happens next.</summary>
@@ -40,9 +42,22 @@ public sealed record ConnectedTarget(string ExternalId, string DisplayName);
 /// One post. <see cref="Text"/> is the teaser as plain text (no markup; the provider escapes it for its network);
 /// <see cref="LinkUrl"/> is the story's full address; <see cref="ImageUrl"/> an optional public lead image.
 /// </summary>
-public sealed record PublishRequest(string Credential, string Target, string Text, string LinkUrl, string? ImageUrl, string? Culture);
+public sealed record PublishRequest(string Credential, string Target, string Text, string LinkUrl, string? ImageUrl, string? Culture, VideoPublish? Video = null);
 
-public sealed record PublishedItem(string ExternalId, string? Url);
+/// <summary>
+/// The video of a YouTube post: what the upload needs and the callbacks that keep a resumable upload resumable. The session
+/// address (<see cref="ResumeSessionUri"/>) is a secret-like capability: never logged, never returned by an API.
+/// </summary>
+/// <param name="ResumeSessionUri">The session of an earlier, unfinished upload; null for a new one.</param>
+/// <param name="SessionStarted">Called with the new session's address and the file's size, before the first byte goes.</param>
+/// <param name="Progress">Called with the bytes YouTube has confirmed after each chunk.</param>
+/// <param name="SessionLost">Called when YouTube no longer knows the session (it expires): the upload then starts again.</param>
+public sealed record VideoPublish(string SourceRef, string Title, IReadOnlyList<string> Tags, VideoPrivacy Privacy, bool MadeForKids, string CategoryId, string? Language,
+    string? ResumeSessionUri, Func<string, long, CancellationToken, Task>? SessionStarted = null, Func<long, CancellationToken, Task>? Progress = null,
+    Func<CancellationToken, Task>? SessionLost = null);
+
+/// <param name="ActualPrivacy">For a video: the privacy YouTube says it has now (it can be stricter than the one asked for).</param>
+public sealed record PublishedItem(string ExternalId, string? Url, VideoPrivacy? ActualPrivacy = null);
 
 public sealed record DeleteRequest(string Credential, string Target, string ExternalId);
 

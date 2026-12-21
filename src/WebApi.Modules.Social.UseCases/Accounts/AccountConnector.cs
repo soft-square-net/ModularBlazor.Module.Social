@@ -26,7 +26,7 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
     public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
-        var ready = await CheckReadyAsync(network == SocialNetworkKeys.Facebook, ct);
+        var ready = await CheckReadyAsync(network is SocialNetworkKeys.Facebook or SocialNetworkKeys.YouTube, ct);
         if (!ready.IsSuccess) return ready.As<AccountDto>();
 
         var provider = networks.Get(network);

@@ -46,7 +46,7 @@ public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepositor
         {
             if (!rule.Matches(facts) || rule.PickCulture(facts.Languages) is not { } culture) continue;
             var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(rule.AccountId), ct);
-            if (account is null || !account.CanPublish || networks.Get(account.Network) is null)
+            if (account is null || !account.CanPublish || account.Network == SocialNetworkKeys.YouTube || networks.Get(account.Network) is null)
             {
                 log.LogInformation("Rule {Rule} skipped: its account is not connected", rule.Id);
                 continue;

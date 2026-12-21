@@ -91,6 +91,27 @@
                 disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || !_facebookAvailable || _readiness?.ContactMailboxSet != true)">@L["Connect Facebook"]</button>
       </div>
     </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["YouTube channel"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["You sign in at Google and allow the platform's app to upload videos to your channel. The channel's refresh token is stored protected and is never shown."]
+      </p>
+      @if (_readiness is { YouTubeAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["YouTube is not set up on this platform yet (the platform's Google client)."]</p>
+      }
+      @if (_readiness is { YouTubeApiAudited: not true })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @L["YouTube keeps every video uploaded through an API project that Google has not audited private, whatever privacy you choose. Until the platform's project is audited, a video uploaded here stays private and can only be made visible by the channel's owner in YouTube Studio."]
+        </p>
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectYouTubeAsync"
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.YouTubeAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect YouTube"]</button>
+      </div>
+    </section>
   }
 
   <section class="mud-paper mud-elevation-1 social-card">
@@ -191,6 +212,12 @@
   {
     var start = await Api.StartFacebookAsync();
     Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to Facebook; it comes back to /social/oauth/facebook
+  });
+
+  private Task ConnectYouTubeAsync() => RunAsync(async () =>
+  {
+    var start = await Api.StartYouTubeAsync();
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to Google; it comes back to /social/oauth/youtube
   });
 
   private async Task DisconnectAsync(AccountDto account)

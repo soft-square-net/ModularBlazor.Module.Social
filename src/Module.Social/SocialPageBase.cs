@@ -154,6 +154,7 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
     {
         "telegram" => "Telegram",
         "facebook" => L["Facebook Page"],
+        "youtube" => "YouTube",
         _ => network
     };
 

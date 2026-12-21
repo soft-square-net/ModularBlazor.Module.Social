@@ -1,8 +1,11 @@
 using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.Social.Core;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+using soft.square.net.WebApi.Modules.Social.UseCases.Videos;
 
 namespace soft.square.net.WebApi.Modules.Social.UseCases.Posts;
 
@@ -13,7 +16,7 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Posts;
 /// and the editor decides).
 /// </summary>
 public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount> accounts, IRepository<SocialPost> posts, AuditTrail audit,
-    IOptions<SocialOptions> options, TimeProvider clock)
+    IOptions<SocialOptions> options, TimeProvider clock, IRepository<PostVideo> videos, IIntegrationEvents events)
 {
     public async Task<Result<PostDto>> SendAsync(SocialPost post, SocialAccount account, ISocialNetwork provider, CancellationToken ct, bool scheduled = false)
     {
@@ -25,13 +28,62 @@ public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount>
             return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Token, "The stored token cannot be read any more; connect the account again."), false, ct);
         }
 
-        var outcome = await provider.PublishAsync(new PublishRequest(token, account.ExternalId, post.Text, post.LinkUrl, post.ImageUrl, post.Culture), ct);
+        PostVideo? video = null;
+        VideoPublish? upload = null;
+        if (post.Network == SocialNetworkKeys.YouTube)
+        {
+            video = await videos.FirstOrDefaultAsync(new VideoByPostSpec(post.Id), ct);
+            if (video is null) return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Rejected, "This post has no video to upload."), false, ct);
+            upload = await BuildUploadAsync(post, account, video, ct);
+        }
+
+        var outcome = await provider.PublishAsync(new PublishRequest(token, account.ExternalId, post.Text, post.LinkUrl, post.ImageUrl, post.Culture, upload), ct);
         if (!outcome.Ok) return await FailAsync(post, account, outcome.Error!, scheduled, ct);
 
-        post.MarkPosted(outcome.Value!.ExternalId, outcome.Value.Url, clock.GetUtcNow());
-        await posts.UpdateAsync(post, ct);
+        var now = clock.GetUtcNow();
+        post.MarkPosted(outcome.Value!.ExternalId, outcome.Value.Url, now);
+        if (video is not null) await VideoUploadedAsync(post, account, video, outcome.Value, now, ct);
+        await posts.UpdateAsync(post, ct); // also saves the video and the announcement (one save)
         await audit.RecordAsync(AuditActions.PostSent, account.Id, post.Id, $"{post.Network}: story {post.StoryId}", ct);
+        if (video is { PrivateUntilAudit: true })
+            await audit.RecordAsync(AuditActions.VideoPrivateUntilAudit, account.Id, post.Id, $"video {video.VideoId}: asked {video.Privacy}, YouTube kept it private", ct);
         return PostDto.From(post, account.DisplayName);
+    }
+
+    /// <summary>The upload's callbacks: the session address goes into the vault (never into the row), the progress into the row, so a retry resumes.</summary>
+    private async Task<VideoPublish> BuildUploadAsync(SocialPost post, SocialAccount account, PostVideo video, CancellationToken ct)
+    {
+        string? session = null;
+        if (video.UploadSessionRef is { } held)
+        {
+            try { session = await secrets.RevealUploadAsync(post.Id, held, ct); }
+            catch (System.Security.Cryptography.CryptographicException) { await ForgetSessionAsync(post, video, video.SessionLost(), ct); }
+        }
+        return new VideoPublish(video.SourceRef, video.Title, video.Tags, video.Privacy, video.MadeForKids, video.CategoryId, video.Language, session,
+            SessionStarted: async (uri, total, token) =>
+            {
+                var reference = await secrets.StoreUploadAsync(post.Id, uri, token);
+                var old = video.SessionStarted(reference, total);
+                await videos.UpdateAsync(video, token);
+                if (old is not null && old != reference) await secrets.ForgetUploadAsync(post.Id, old, token);
+                await audit.RecordAsync(AuditActions.VideoUploadStarted, account.Id, post.Id, $"{total} bytes", token);
+            },
+            Progress: async (bytes, token) => { video.Progress(bytes); await videos.UpdateAsync(video, token); },
+            SessionLost: async token => await ForgetSessionAsync(post, video, video.SessionLost(), token));
+    }
+
+    private async Task ForgetSessionAsync(SocialPost post, PostVideo video, string? reference, CancellationToken ct)
+    {
+        await videos.UpdateAsync(video, ct);
+        if (reference is not null) await secrets.ForgetUploadAsync(post.Id, reference, ct);
+    }
+
+    private async Task VideoUploadedAsync(SocialPost post, SocialAccount account, PostVideo video, PublishedItem result, DateTimeOffset now, CancellationToken ct)
+    {
+        var old = video.Uploaded(result.ExternalId, result.ActualPrivacy ?? video.Privacy, now);
+        if (old is not null) await secrets.ForgetUploadAsync(post.Id, old, ct);
+        // Other modules read the video from this notice (or from GET /videos/embeds): the same record, no token, no session address.
+        events.Publish(VideoEvents.Published, VideoViews.Announcement(post, video, options.Value.YouTube), subject: $"post:{post.Id}");
     }
 
     public async Task<Result<PostDto>> FailAsync(SocialPost post, SocialAccount account, NetworkError error, bool scheduled, CancellationToken ct)

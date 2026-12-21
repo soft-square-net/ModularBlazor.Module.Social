@@ -37,6 +37,7 @@ The module's id, route prefix and database schema are `social`.
 | `social.rules.manage` | Create, change and delete the rules that make drafts. |
 | `social.posts.approve` | The **decision permission** of the approval workflow: whoever holds it in the story's unit (position, shift or grant on the unit) is asked to approve or reject. Granted to people. |
 | `social.workflow.command` | The workflow **identity's** permission: it confirms submissions and sends the decisions. Granted to the workflow service, never to a person (blocked while acting). |
+| `social.embeds.read` | Read the embed address and snippet of a story's YouTube videos (`GET /videos/embeds`): what other modules call to show a video. |
 | `social.settings.read` | Read the readiness and the Settings page (read-only). |
 | `social.settings.manage` | Change the platform apps' contact mailbox (the Settings page). Blocked while acting. |
 
@@ -59,6 +60,10 @@ The module's id, route prefix and database schema are `social`.
 | `POST /posts/{id}/cancel` | `social.publish` | stop a draft, scheduled or failed post (kept in the history) |
 | `POST /posts/{id}/submit` | `social.publish` | put a draft that needs approval to an approver (rules do it by themselves) |
 | `POST /workflow/posts/{id}/confirm-submitted`, `.../approve-approvers`, `.../reject-approvers`, `.../approve`, `.../reject` | `social.workflow.command` | **the workflow engine's routes** (not for people; not in the OpenAPI or the client) |
+| `POST /accounts/youtube/start` / `.../complete` | `social.accounts.manage` | the Google OAuth flow for a YouTube channel (state + PKCE; the refresh token is what is stored) |
+| `GET /videos`, `GET /videos/{postId}` | publish or analytics.read | the video posts, with upload progress, privacy, audit flag and embed |
+| `POST /videos`, `PUT /videos/{postId}` | `social.publish` | make or change a video draft (changing it takes back an approval) |
+| `GET /videos/embeds?storyId=` | embeds.read, publish or analytics.read | the embeds of the story's videos that are on YouTube |
 | `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
 | `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
@@ -200,6 +205,45 @@ Unpublishing a story flags pending and approved posts like any other (`Unpublish
 outbox and `AddIntegrationEvents` was not called, so the host would have refused to deliver them. The migration
 `ApprovalAndIntegrationEvents` adds `integration_inbox` / `integration_outbox` (all four providers).
 
+## YouTube (S4)
+
+A video is a post like any other, so **everything from S1 to S3 applies to it unchanged**: the signer gate and the platform-apps
+mailbox gate the Connect button, the draft goes through approval (`social.posts.approve`, the author rule), is sent now or
+scheduled (the scheduler, its lease and its retries), cancelled, deleted. What a video adds:
+
+- **Account.** `Connect YouTube` starts the Google sign-in (`POST /accounts/youtube/start`, page `/social/oauth/youtube`). The
+  stored credential is the channel's **refresh token** (vault, write-only, purpose `Social.AccountTokens`); access tokens live for
+  one call. Settings: `Social:YouTube:ClientId`, `ClientSecret`, `RedirectUri` (placeholders in the manifest, set them in the host;
+  never in this repository).
+- **Draft.** `POST /videos` (page *YouTube videos*): story, title (≤ 100, no `<>`), description (the post's text; with the story's link
+  at most 5,000 UTF-8 bytes), tags (≤ 500 characters together), privacy (`private` default, `unlisted`, `public`), made-for-kids,
+  language, category (`25`), and the **file's address**. The file must be on a host the settings allow (`Social:YouTube:SourceHosts`;
+  empty means the hosts of `SiteBaseUrl` and `ApiBaseUrl`); it is read anonymously, without following redirects, up to
+  `MaxVideoMegabytes`. A unit may be named: approvers are looked for in it (as for rules); without one a draft cannot be submitted.
+  Rules never target a YouTube account and Post now refuses one.
+- **Upload.** `PostSender` calls `YouTubeNetwork` (an `ISocialNetwork`), which hands the file and the metadata to the **`IYouTubeClient`
+  port** (the only code that talks to Google). The client does the **resumable** upload: start a session, send chunks of
+  `ChunkMegabytes` (multiples of 256 KiB) with `Content-Range`, and ask `bytes */total` to learn where to continue. The session
+  address is a capability, so it is kept in the vault (the `post_videos` row holds only the reference) and never logged; the confirmed
+  bytes are saved after each chunk. A failed upload (network, rate limit) keeps its session: sending again, or the scheduler's retry,
+  **continues from the confirmed byte**. An expired session (YouTube drops it after about a week) is forgotten and the upload starts
+  again. YouTube's quota (a `videos.insert` costs 1,600 units of the project's daily quota) is a wait, not a refusal.
+- **Result.** The video id is saved on the `SocialPost` (`ExternalId`, `ExternalUrl` = the watch link) and in `post_videos`
+  (`VideoId`, the privacy YouTube says it has).
+- **Embed.** `GET /videos/embeds?storyId=` (permission `social.embeds.read`) returns, for each of the story's posted videos: the watch
+  URL, the embed URL (`https://www.youtube-nocookie.com/embed/{id}`, host in `Social:YouTube:EmbedHost`) and an `<iframe>` snippet
+  (title encoded; only a valid 11-character id gets one), and whether it can be embedded. The same record is announced as the
+  integration event **`social.video-published.v1`** (outbox, no token and no session address in it) for modules that subscribe
+  instead of calling.
+- **"Private until Google audits the API project".** YouTube locks the videos uploaded through an API project it has not audited
+  to private, whatever privacy was asked for. This is shown, not hidden: `Social:YouTube:ApiProjectAudited` (default `false`;
+  set it `true` only after Google confirms the audit) drives a warning on the Accounts page and the Videos page *before* anyone
+  uploads, and a notice on every video; after an upload, a video that asked for `public`/`unlisted` and came back `private` is flagged
+  `privateUntilAudit` (audited as `video.private-until-audit`) and its embed says `embeddable: false`, `reason: "private-until-audit"`.
+  The channel's owner can make it visible in YouTube Studio. The rule is from Google's documentation, not observed (see below).
+- **Changing a draft** (`PUT /videos/{postId}`): any change to the video's title, file, tags or privacy, like a changed description,
+  takes the approval back and a scheduled or approved video returns to a draft. A video that is on YouTube cannot be changed here.
+
 ## What is stubbed and untested
 
 - **Never run against real Telegram or Facebook.** Request shapes, error-code mapping, limits (Telegram 1024/4096, Facebook 63206) and the Graph version (`v23.0`) are from documentation knowledge and are unverified. Whether Facebook's server-side flow accepts the PKCE parameters is unverified.
@@ -220,6 +264,24 @@ outbox and `AddIntegrationEvents` was not called, so the host would have refused
   no Elsa engine, no `social-post-approval` definition, no real approvers route call, no real "My work" task. Whether `unit:{guid}`
   is the scope form Organization grants on, and whether the identity's command permission covers it, is unverified. The host
   accepted the manifest's `Workflows` declaration when the throwaway host activated the module (OpenAPI export), nothing more.
+- **S4 is tested with fakes only.** `IYouTubeClient`'s port is played by a fake in the use-case tests; the real client is tested against a
+  stub HTTP handler that plays the resumable protocol as read from Google's documentation (session `Location`, `308` with `Range`,
+  `bytes */total`, `404` for a lost session, the error `reason`s). **No real upload, no real Google sign-in, no real channel, no real
+  key.** Unverified: the exact scopes (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`; whether `force-ssl` is what
+  `videos.delete` needs), the endpoints and response fields, the `videos.insert` quota cost, the 5,000-byte description and 100-character title
+  limits, that YouTube keeps the privacy private for an unaudited project (and what it reports in `status.privacyStatus` when it does),
+  that a session address can be resumed with an access token minted later, the session lifetime, and that `X-Upload-Content-Length`
+  needs no `Content-Length` check. The lock for unaudited projects applies to projects created after 28 July 2020 according to
+  Google's documentation; whether this platform's project falls under it is not known.
+- **A crash in the middle of an upload** leaves the post `Posting` (as for every network): resuming from the saved session is possible but is a
+  person's decision after checking the channel, not automatic. A `Posting` video whose session is saved is not retried by the scheduler.
+- The upload runs inside the request that sends it (or the scheduler's loop), not in a background job of its own: a very large file ties up
+  that call for the whole transfer. The progress is saved per chunk, so the page shows it after a refresh, not live.
+- The file is read over HTTP from an address; nothing here uploads a file from the browser or reads Module.Storage/Media directly (their
+  contracts were not read for this). A file behind a sign-in cannot be used.
+- Thumbnails, captions, playlists and scheduling on YouTube's side (`publishAt`) are not done; the module's own schedule sends the upload at its time.
+- The `VideosPage` and the YouTube sign-in pages compile and their texts are checked, but were never opened in a browser; the Unit field takes a
+  pasted id (no unit picker).
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 
 ## Building

@@ -35,6 +35,25 @@ public sealed class SocialModule : IRuntimeModule
             ["Social:Facebook:ApiVersion"] = "v23.0",
             ["Social:Facebook:Scopes"] = "pages_show_list,pages_read_engagement,pages_manage_posts",
             ["Social:Facebook:PostMode"] = "link",
+            // YouTube (S4): the platform's Google OAuth client; placeholders here, never real. Set them in the host's settings.
+            ["Social:YouTube:ClientId"] = "",
+            ["Social:YouTube:ClientSecret"] = "",
+            ["Social:YouTube:RedirectUri"] = "",
+            ["Social:YouTube:AuthorizeUrl"] = "https://accounts.google.com/o/oauth2/v2/auth",
+            ["Social:YouTube:TokenUrl"] = "https://oauth2.googleapis.com/token",
+            ["Social:YouTube:ApiBaseUrl"] = "https://www.googleapis.com/youtube/v3",
+            ["Social:YouTube:UploadUrl"] = "https://www.googleapis.com/upload/youtube/v3/videos",
+            ["Social:YouTube:Scopes"] = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl",
+            // false until Google confirms the audit of the API project: until then YouTube keeps every upload private (the pages say so).
+            ["Social:YouTube:ApiProjectAudited"] = "false",
+            ["Social:YouTube:DefaultPrivacy"] = "private",
+            ["Social:YouTube:CategoryId"] = "25",
+            ["Social:YouTube:RequiresApproval"] = "true",
+            ["Social:YouTube:AuthorMayApprove"] = "false",
+            ["Social:YouTube:ChunkMegabytes"] = "8",
+            ["Social:YouTube:MaxVideoMegabytes"] = "4096",
+            ["Social:YouTube:EmbedHost"] = "www.youtube-nocookie.com",
+            ["Social:YouTube:SourceHosts"] = "",
             // "organization" reads the legal entity from Module.Organization; "stub" is for development without it.
             // The id of the Elsa definition that asks the approvers (author it in Elsa Studio).
             ["Social:Approval:Definition"] = "social-post-approval",

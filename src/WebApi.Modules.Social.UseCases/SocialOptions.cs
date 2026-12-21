@@ -21,6 +21,7 @@ public sealed class SocialOptions
 
     public TelegramOptions Telegram { get; set; } = new();
     public FacebookOptions Facebook { get; set; } = new();
+    public YouTubeOptions YouTube { get; set; } = new();
     public ApprovalOptions Approval { get; set; } = new();
     public UtmOptions Utm { get; set; } = new();
     public SchedulerOptions Scheduler { get; set; } = new();
@@ -53,6 +54,48 @@ public sealed class FacebookOptions
     public string PostMode { get; set; } = "link";
 
     public bool Configured => AppId.Length > 0 && AppSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+public sealed class YouTubeOptions
+{
+    /// <summary>The platform's Google OAuth client (an API project's). Empty: YouTube cannot be connected in this deployment.</summary>
+    public string ClientId { get; set; } = "";
+    /// <summary>The client secret. Write-only: read by the code exchange and the token refresh, never returned or logged.</summary>
+    public string ClientSecret { get; set; } = "";
+    /// <summary>A page of the Blazor client (<c>https://host/social/oauth/youtube</c>) that hands the code and state to the API. Must be listed in the Google client.</summary>
+    public string RedirectUri { get; set; } = "";
+    public string AuthorizeUrl { get; set; } = "https://accounts.google.com/o/oauth2/v2/auth";
+    public string TokenUrl { get; set; } = "https://oauth2.googleapis.com/token";
+    public string ApiBaseUrl { get; set; } = "https://www.googleapis.com/youtube/v3";
+    public string UploadUrl { get; set; } = "https://www.googleapis.com/upload/youtube/v3/videos";
+    /// <summary>The permissions asked: upload, read the channel, and delete a video again. Check them on Google's pages.</summary>
+    public string Scopes { get; set; } = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl";
+
+    /// <summary>
+    /// Whether the platform's API project has passed YouTube's API compliance audit. <b>false</b> (the default): videos uploaded by an
+    /// unaudited project are locked to private by YouTube whatever privacy is asked for, so the pages say so before anyone uploads.
+    /// Set it to true only after Google confirmed the audit.
+    /// </summary>
+    public bool ApiProjectAudited { get; set; }
+    /// <summary>The privacy a new video draft starts with: <c>private</c> (the safe default), <c>unlisted</c> or <c>public</c>.</summary>
+    public string DefaultPrivacy { get; set; } = "private";
+    /// <summary>YouTube's category id of a new video (25: News and Politics).</summary>
+    public string CategoryId { get; set; } = "25";
+    /// <summary>Every video goes through approval (see the approval workflow); a unit is needed to find the approvers.</summary>
+    public bool RequiresApproval { get; set; } = true;
+    public bool AuthorMayApprove { get; set; }
+    /// <summary>The size of one upload chunk, in MiB (YouTube wants a multiple of 256 KiB; 8 MiB is a multiple).</summary>
+    public int ChunkMegabytes { get; set; } = 8;
+    public int MaxVideoMegabytes { get; set; } = 4096;
+    /// <summary>The host of the embed address: the privacy-enhanced player by default.</summary>
+    public string EmbedHost { get; set; } = "www.youtube-nocookie.com";
+    /// <summary>
+    /// The hosts a video file may be read from (comma separated). Empty: only the hosts of <c>SiteBaseUrl</c> and <c>ApiBaseUrl</c>.
+    /// The module reads the file itself, so this keeps it from fetching an address someone typed in.
+    /// </summary>
+    public string SourceHosts { get; set; } = "";
+
+    public bool Configured => ClientId.Length > 0 && ClientSecret.Length > 0 && RedirectUri.Length > 0;
 }
 
 public sealed class ApprovalOptions

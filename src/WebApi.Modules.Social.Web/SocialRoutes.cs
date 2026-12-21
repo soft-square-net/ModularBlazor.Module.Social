@@ -3,6 +3,7 @@ using Accounts = soft.square.net.WebApi.Modules.Social.Web.Accounts;
 using Settings = soft.square.net.WebApi.Modules.Social.Web.Settings;
 using Rules = soft.square.net.WebApi.Modules.Social.Web.Rules;
 using Workflow = soft.square.net.WebApi.Modules.Social.Web.Workflow;
+using Videos = soft.square.net.WebApi.Modules.Social.Web.Videos;
 using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
 
 namespace soft.square.net.WebApi.Modules.Social.Web;
@@ -24,6 +25,8 @@ public sealed class SocialRoutes : ICarterModule
         Accounts.StartFacebook.Map(accounts);
         Accounts.CompleteFacebook.Map(accounts);
         Accounts.SelectFacebookPage.Map(accounts);
+        Accounts.StartYouTube.Map(accounts);
+        Accounts.CompleteYouTube.Map(accounts);
         Accounts.SetPosters.Map(accounts);
         Accounts.Disconnect.Map(accounts);
 
@@ -40,6 +43,13 @@ public sealed class SocialRoutes : ICarterModule
         Posts.Schedule.Map(posts);
         Posts.Cancel.Map(posts);
         Posts.Submit.Map(posts);
+
+        var videos = app.MapGroup("/videos").WithTags("Videos").AddEndpointFilter<SocialProblemsFilter>();
+        Videos.ListVideos.Map(videos);
+        Videos.CreateVideoDraft.Map(videos);
+        Videos.ListEmbeds.Map(videos);
+        Videos.GetVideo.Map(videos);
+        Videos.UpdateVideo.Map(videos);
 
         // The workflow engine's routes, under the paths the manifest declares (workflow/posts/{id}/...).
         var workflow = app.MapGroup("/workflow/posts").WithTags("Workflow").AddEndpointFilter<SocialProblemsFilter>();

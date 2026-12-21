@@ -73,6 +73,19 @@ Every call passes the platform's `WorkflowEventGuard`, `WorkflowApproversGuard` 
 post's state and version, the author rule and idempotency by command id (saved with the post in one transaction). The only
 sendable posts are those without an approval requirement or with `ApprovedAt` set; an edit of the text clears it.
 
+## YouTube
+
+`YouTubeNetwork` implements `ISocialNetwork` for a channel; the post is a **video**, so `PublishRequest` carries an optional
+`VideoPublish` (file address, title, tags, privacy, made-for-kids, category, language, and the callbacks of a resumable upload:
+session started, progress, session lost). The provider opens the file through `IVideoSource` (`HttpVideoSource`: allowed hosts only,
+ranges, no redirects, a size cap) and gives the upload to `IYouTubeClient` (`YouTubeClient`: refresh token to access token per call,
+resumable protocol). The video's own data is `PostVideo` (table `post_videos`, key = the post's id); the post holds the description
+as its text and the story link, and its state (draft, approval, schedule) is the same as any post's. `PostSender` loads the video,
+passes the callbacks (the session address goes to the vault, the progress to the row), and after a successful upload saves the
+video id on the post, announces `social.video-published.v1` and, if YouTube kept the video private although a wider privacy was
+asked for, audits `video.private-until-audit` (the UI shows the audit limit in advance through `YouTubeApiAudited`). Embeds are read
+with `GET /videos/embeds?storyId=` or the event. See the README ("YouTube (S4)") for settings, flows and what is not verified.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

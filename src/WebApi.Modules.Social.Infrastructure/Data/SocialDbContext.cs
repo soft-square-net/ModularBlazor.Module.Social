@@ -26,6 +26,7 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
 
     public DbSet<SocialAccount> Accounts => Set<SocialAccount>();
     public DbSet<SocialPost> Posts => Set<SocialPost>();
+    public DbSet<PostVideo> Videos => Set<PostVideo>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
     public DbSet<AppliedCommand> AppliedCommands => Set<AppliedCommand>();

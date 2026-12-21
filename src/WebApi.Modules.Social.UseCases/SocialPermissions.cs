@@ -23,6 +23,8 @@ public static class SocialPermissions
     /// <summary>The permission of the workflow identity that sends the approval workflow's commands.</summary>
     public const string WorkflowCommand = "social.workflow.command";
     public const string SettingsManage = "social.settings.manage";
+    /// <summary>Read the embed links and snippets of the videos posted to YouTube (other modules read them to show a story's video).</summary>
+    public const string EmbedsRead = "social.embeds.read";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -35,6 +37,7 @@ public static class SocialPermissions
         new(PostsApprove, "Approve or reject the social posts that wait for approval, in the units one is allowed in."),
         new(WorkflowCommand, "The approval workflow's identity: starts and answers the approval of social posts. Granted to the workflow service, never to a person.") { BlockedWhileActing = true },
         new(RulesManage, "Choose which published stories become drafts for which social account, in which language, and with which text template."),
+        new(EmbedsRead, "Read the embed address and snippet of the videos the social module posted to YouTube."),
         new(SettingsRead, "Read the social module's settings: which networks are available and whether the organisation's legal data is complete.")
     ];
 }

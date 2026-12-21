@@ -23,6 +23,8 @@ using soft.square.net.WebApi.Modules.Social.UseCases.Networks;
 using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 using soft.square.net.WebApi.Modules.Social.UseCases.Posts;
 using soft.square.net.WebApi.Modules.Social.UseCases.Settings;
+using soft.square.net.WebApi.Modules.Social.UseCases.Videos;
+using soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 
 namespace soft.square.net.WebApi.Modules.Social.IntegrationTests;
 
@@ -99,6 +101,118 @@ public sealed class FakeFacebookOAuth : IFacebookOAuth
         Task.FromResult(NetworkOutcome<IReadOnlyList<FacebookPage>>.Success(Pages));
 }
 
+/// <summary>
+/// YouTube's upload as the port promises it, played by hand (no network): a resumable session that remembers its bytes, chunks that
+/// report progress, a session that can be lost, and a failure after N bytes. What the real client sends over HTTP is tested
+/// separately in the unit tests, against a stub handler.
+/// </summary>
+public sealed class FakeYouTubeClient : IYouTubeClient
+{
+    public YouTubeChannel Channel { get; set; } = new("UCchannel0000000000000001", "قناة الأخبار");
+    public string VideoId { get; set; } = "dQw4w9WgXcQ";
+    /// <summary>What YouTube answers for the privacy (null: what was asked for). Set to Private to play an unaudited API project.</summary>
+    public VideoPrivacy? ForcePrivacy { get; set; }
+    /// <summary>The chunk size, in bytes, of this fake's upload.</summary>
+    public int Chunk { get; set; } = 4;
+    /// <summary>Fails (Unavailable) once the confirmed bytes reach this number; reset after it fired.</summary>
+    public long? FailAtBytes { get; set; }
+    public NetworkError? UploadError { get; set; }
+    public int SessionsStarted, SessionsLost, Uploads, Deletes;
+    public List<long> OpenedAt { get; } = [];
+    public List<VideoPublish> Requests { get; } = [];
+    public List<string> Descriptions { get; } = [];
+    public List<string> TokensSeen { get; } = [];
+    public string? DeletedVideo;
+    private readonly Dictionary<string, long> _sessions = [];
+
+    public Task<NetworkOutcome<YouTubeChannel>> GetChannelAsync(string refreshToken, CancellationToken ct)
+    {
+        TokensSeen.Add(refreshToken);
+        return Task.FromResult(NetworkOutcome<YouTubeChannel>.Success(Channel));
+    }
+
+    public async Task<NetworkOutcome<YouTubeUploaded>> UploadAsync(YouTubeUpload upload, CancellationToken ct)
+    {
+        Uploads++;
+        TokensSeen.Add(upload.RefreshToken);
+        Requests.Add(upload.Video);
+        Descriptions.Add(upload.Description);
+        if (UploadError is { } error) return NetworkOutcome<YouTubeUploaded>.Fail(error.Kind, error.Message, error.RetryAfter);
+
+        OpenedAt.Add(0);
+        var first = await upload.OpenAt(0, ct);
+        if (!first.Ok) return NetworkOutcome<YouTubeUploaded>.Fail(first.Error!.Kind, first.Error.Message);
+        var total = first.Value!.Length;
+        await first.Value.DisposeAsync();
+
+        var video = upload.Video;
+        var session = video.ResumeSessionUri;
+        long offset = 0;
+        if (session is not null)
+        {
+            if (_sessions.TryGetValue(session, out var stored)) offset = stored;
+            else { SessionsLost++; if (video.SessionLost is { } lost) await lost(ct); session = null; }
+        }
+        if (session is null)
+        {
+            session = $"https://upload.test/session/{++SessionsStarted}";
+            _sessions[session] = 0;
+            if (video.SessionStarted is { } began) await began(session, total, ct);
+        }
+
+        while (offset < total)
+        {
+            OpenedAt.Add(offset);
+            var file = await upload.OpenAt(offset, ct);
+            if (!file.Ok) return NetworkOutcome<YouTubeUploaded>.Fail(file.Error!.Kind, file.Error.Message);
+            await file.Value!.DisposeAsync();
+            offset = Math.Min(total, offset + Chunk);
+            _sessions[session] = offset;
+            if (video.Progress is { } progress) await progress(offset, ct);
+            if (FailAtBytes is { } at && offset >= at && offset < total)
+            {
+                FailAtBytes = null;
+                return NetworkOutcome<YouTubeUploaded>.Fail(NetworkErrorKind.Unavailable, "YouTube could not be reached. Try again later.");
+            }
+        }
+        _sessions.Remove(session);
+        return NetworkOutcome<YouTubeUploaded>.Success(new YouTubeUploaded(VideoId, ForcePrivacy ?? video.Privacy));
+    }
+
+    public Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string videoId, CancellationToken ct)
+    {
+        Deletes++; DeletedVideo = videoId; TokensSeen.Add(refreshToken);
+        return Task.FromResult(NetworkOutcome<bool>.Success(true));
+    }
+
+    /// <summary>Makes YouTube forget a session (they expire): the next upload with it starts again.</summary>
+    public void ExpireSessions() => _sessions.Clear();
+}
+
+public sealed class FakeVideoSource : IVideoSource
+{
+    public int Size { get; set; } = 10;
+    public List<(string Ref, long Offset)> Opened { get; } = [];
+    public Task<NetworkOutcome<VideoFile>> OpenAsync(string sourceRef, long offset, CancellationToken ct)
+    {
+        Opened.Add((sourceRef, offset));
+        var bytes = new byte[Math.Max(0, Size - (int)offset)];
+        return Task.FromResult(NetworkOutcome<VideoFile>.Success(new VideoFile(new MemoryStream(bytes), Size, "video/mp4")));
+    }
+}
+
+public sealed class FakeYouTubeOAuth : IYouTubeOAuth
+{
+    public string? LastVerifier;
+    public int Exchanges;
+    public string BuildAuthorizeUrl(string state, string codeChallenge) => $"https://google.test/auth?state={state}&code_challenge={codeChallenge}";
+    public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
+    {
+        Exchanges++; LastVerifier = codeVerifier;
+        return Task.FromResult(NetworkOutcome<string>.Success("YT-REFRESH-TOKEN"));
+    }
+}
+
 /// <summary>The outbox, as far as a test sees it: what the module announced.</summary>
 public sealed class FakeEvents : IIntegrationEvents
 {
@@ -126,18 +240,23 @@ public sealed class Harness : IDisposable
     public FakeStories Stories { get; } = new();
     public FakeLegal Legal { get; } = new();
     public FakeFacebookOAuth OAuth { get; } = new();
+    public FakeYouTubeClient YouTube { get; } = new();
+    public FakeVideoSource VideoFiles { get; } = new();
+    public FakeYouTubeOAuth YouTubeOAuth { get; } = new();
     public IAccessScopes Access { get; } = Substitute.For<IAccessScopes>();
     public FakeEvents Events { get; } = new();
     public const string Engine = "engine";
     /// <summary>Who holds the approval permission on a record (the platform's own check, as the module sees its answer).</summary>
     public HashSet<string> Approvers { get; } = ["approver-1", "approver-2"];
-    public SocialOptions Settings { get; } = new() { SiteBaseUrl = "https://news.test", Facebook = { AppId = "1234", AppSecret = "fake-app-secret", RedirectUri = "https://app.test/social/oauth/facebook" } };
+    public SocialOptions Settings { get; } = new() { SiteBaseUrl = "https://news.test", Facebook = { AppId = "1234", AppSecret = "fake-app-secret", RedirectUri = "https://app.test/social/oauth/facebook" },
+        YouTube = { ClientId = "client-1", ClientSecret = "fake-client-secret", RedirectUri = "https://app.test/social/oauth/youtube" } };
 
     public EfRepository<SocialDbContext, SocialAccount> Accounts { get; }
     public EfRepository<SocialDbContext, SocialPost> Posts { get; }
     public EfRepository<SocialDbContext, AuditEntry> Audit { get; }
     public EfRepository<SocialDbContext, SocialRule> Rules { get; }
     public EfRepository<SocialDbContext, OAuthState> States { get; }
+    public EfRepository<SocialDbContext, PostVideo> Videos { get; }
     public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.PlatformSettings> SettingsRepo { get; }
     public PlatformApps Apps { get; }
     public SocialSecrets Secrets { get; }
@@ -156,11 +275,11 @@ public sealed class Harness : IDisposable
             .Returns(call => Approvers.Contains((string)call[0]));
         Identities.ClientIdOf("social").Returns(Engine);
         Context = _db.For(Tenant);
-        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
+        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); Videos = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
-        Networks = new SocialNetworks([Telegram, Facebook]);
+        Networks = new SocialNetworks([Telegram, Facebook, new YouTubeNetwork(YouTube, VideoFiles)]);
         AuditTrail = new AuditTrail(Audit, Access, Clock);
         Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal);
     }
@@ -179,7 +298,7 @@ public sealed class Harness : IDisposable
     public SubmitPostHandler SubmitPost() => new(Guard, Submitter, Posts, AuditTrail);
     /// <summary>The next calls are the workflow engine's: its service identity, not acting as anyone.</summary>
     public void AsEngine() => Access.UserId.Returns(Engine);
-    public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock);
+    public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock, Videos, Events);
     public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
     public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
     public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance);
@@ -198,7 +317,22 @@ public sealed class Harness : IDisposable
     public FacebookPages FacebookPages => new(OAuth, Connector, Secrets, States, Clock);
     public CompleteFacebookHandler CompleteFacebook() => new(OAuth, Secrets, States, FacebookPages, Access, Clock);
     public SelectFacebookPageHandler SelectFacebookPage() => new(Secrets, States, FacebookPages, Access, Clock);
+    public CreateVideoDraftHandler CreateVideo() => new(Stories, Accounts, Posts, Videos, AuditTrail, Access, Options, Clock);
+    public UpdateVideoHandler UpdateVideo() => new(Guard, Videos, Posts, AuditTrail, Options);
+    public GetVideoHandler GetVideo() => new(Posts, Videos, Accounts, Options);
+    public ListVideosHandler ListVideos() => new(Posts, Videos, Accounts, Options);
+    public ListEmbedsHandler ListEmbeds() => new(Posts, Videos, Options);
+    public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
+    public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Access, Clock);
     public DisconnectAccountHandler Disconnect() => new(Accounts, Secrets, AuditTrail, Clock);
+
+    /// <summary>A connected YouTube channel, made through the real connector (the refresh token goes to the vault).</summary>
+    public async Task<SocialAccount> ConnectedYouTubeAsync(string refresh = "YT-REFRESH-TOKEN")
+    {
+        var result = await Connector.ConnectAsync(SocialNetworkKeys.YouTube, refresh, "", default);
+        Assert.True(result.IsSuccess, string.Join(";", result.Errors));
+        return (await Accounts.GetByIdAsync(result.Value.Id))!;
+    }
 
     /// <summary>A connected Telegram account, made through the real connector (the token "TG-TOKEN" goes to the vault).</summary>
     public async Task<SocialAccount> ConnectedTelegramAsync(string token = "TG-TOKEN")

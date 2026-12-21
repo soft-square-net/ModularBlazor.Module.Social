@@ -68,6 +68,30 @@ public sealed class PostConfiguration : IEntityTypeConfiguration<SocialPost>
     }
 }
 
+public sealed class PostVideoConfiguration : IEntityTypeConfiguration<PostVideo>
+{
+    public void Configure(EntityTypeBuilder<PostVideo> video)
+    {
+        // One row per YouTube post; the key is the post's id (no foreign key: the row is inert without its post).
+        video.ToTable("post_videos");
+        video.Property(v => v.Id).ValueGeneratedNever();
+        video.Property(v => v.SourceRef).HasMaxLength(PostVideo.SourceLength);
+        video.Property(v => v.Title).HasMaxLength(PostVideo.TitleLength);
+        video.Property(v => v.TagList).HasMaxLength(PostVideo.TagsChars * 2);
+        video.Property(v => v.Privacy).HasConversion<int>();
+        video.Property(v => v.ActualPrivacy).HasConversion<int?>();
+        video.Property(v => v.CategoryId).HasMaxLength(PostVideo.CategoryLength);
+        video.Property(v => v.Language).HasMaxLength(PostVideo.LanguageLength);
+        video.Property(v => v.UploadSessionRef).HasMaxLength(PostVideo.SessionRefLength);
+        video.Property(v => v.VideoId).HasMaxLength(PostVideo.VideoIdLength);
+        video.Property(v => v.Version).IsConcurrencyToken();
+        video.Ignore(v => v.Tags);
+        video.Ignore(v => v.PrivateUntilAudit);
+        video.Ignore(v => v.Signature);
+        video.HasIndex(v => new { v.TenantId, v.VideoId });
+    }
+}
+
 public sealed class AuditConfiguration : IEntityTypeConfiguration<AuditEntry>
 {
     public void Configure(EntityTypeBuilder<AuditEntry> audit)

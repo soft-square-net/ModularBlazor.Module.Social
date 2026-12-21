@@ -19,6 +19,10 @@ public static class AuditActions
     public const string PostSubmitted = "post.submitted";
     public const string PostApproved = "post.approved";
     public const string PostRejected = "post.rejected";
+    public const string VideoDrafted = "video.drafted";
+    public const string VideoChanged = "video.changed";
+    public const string VideoUploadStarted = "video.upload-started";
+    public const string VideoPrivateUntilAudit = "video.private-until-audit";
     public const string PostSent = "post.sent";
     public const string PostFailed = "post.failed";
     public const string PostDeleted = "post.deleted";

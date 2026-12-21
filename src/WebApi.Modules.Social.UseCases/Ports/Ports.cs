@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.Social.Core.Posts;
 
 namespace soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 
@@ -56,6 +57,58 @@ public interface IFacebookOAuth
 
 public sealed record FacebookPage(string Id, string Name, string AccessToken);
 
+/// <summary>The Google sign-in's server side for a YouTube channel (Infrastructure implements it over Google's OAuth endpoints).</summary>
+public interface IYouTubeOAuth
+{
+    string BuildAuthorizeUrl(string state, string codeChallenge);
+    /// <summary>Exchanges the code (with the PKCE verifier) for a <em>refresh</em> token, which is what the module keeps (access tokens are short-lived and never stored).</summary>
+    Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
+}
+
+public sealed record YouTubeChannel(string Id, string Title);
+
+/// <summary>A file to upload, opened at a position. Disposing closes the stream.</summary>
+public sealed class VideoFile(Stream content, long length, string contentType) : IAsyncDisposable
+{
+    /// <summary>The file from the requested position on.</summary>
+    public Stream Content { get; } = content;
+    /// <summary>The whole file's size in bytes (not what is left).</summary>
+    public long Length { get; } = length;
+    public string ContentType { get; } = contentType;
+    public ValueTask DisposeAsync() => Content.DisposeAsync();
+}
+
+/// <summary>Opens the file a video is made from (the platform's Media or Storage serves it at an address).</summary>
+public interface IVideoSource
+{
+    Task<NetworkOutcome<VideoFile>> OpenAsync(string sourceRef, long offset, CancellationToken ct);
+}
+
+/// <param name="Description">The full description YouTube gets (the post's text and the story's link).</param>
+/// <param name="OpenAt">Opens the file at a byte offset; the client calls it at 0 to learn the size, and again at the offset YouTube confirmed when it resumes.</param>
+public sealed record YouTubeUpload(string RefreshToken, VideoPublish Video, string Description, Func<long, CancellationToken, Task<NetworkOutcome<VideoFile>>> OpenAt);
+
+public sealed record YouTubeUploaded(string VideoId, VideoPrivacy Privacy);
+
+/// <summary>
+/// YouTube's Data API v3 as the module needs it, behind one port (the only code that talks to Google is its Infrastructure
+/// implementation). A refresh token goes in; the client turns it into a short-lived access token for the call and never keeps it.
+/// </summary>
+public interface IYouTubeClient
+{
+    /// <summary>The channel the token belongs to (channels.list mine=true).</summary>
+    Task<NetworkOutcome<YouTubeChannel>> GetChannelAsync(string refreshToken, CancellationToken ct);
+
+    /// <summary>
+    /// A resumable upload (videos.insert, uploadType=resumable): starts a session (or resumes <c>Video.ResumeSessionUri</c> from the
+    /// offset YouTube confirms), sends the file in chunks, reports the session and the progress through the callbacks, and returns
+    /// the video's id and the privacy YouTube gave it.
+    /// </summary>
+    Task<NetworkOutcome<YouTubeUploaded>> UploadAsync(YouTubeUpload upload, CancellationToken ct);
+
+    Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string videoId, CancellationToken ct);
+}
+
 /// <summary>
 /// The tenant's secrets: tokens go through the platform's <see cref="ISecretVault"/> (protected for this tenant, purpose and
 /// subject), and only the returned reference is saved. Write-only: <see cref="RevealAsync"/> is for the one network call.
@@ -64,6 +117,8 @@ public sealed class SocialSecrets(ISecretVault vault, ITenantContext tenant)
 {
     public const string TokenPurpose = "soft.square.net.Social.AccountTokens.v1";
     public const string OAuthPurpose = "soft.square.net.Social.OAuthState.v1";
+    /// <summary>A resumable upload's session address (an address that lets whoever holds it continue the upload).</summary>
+    public const string UploadPurpose = "soft.square.net.Social.VideoUploads.v1";
 
     private SecretScope Scope(string purpose, Guid subject) =>
         new(purpose, tenant.Tenant?.Id ?? throw new InvalidOperationException("No tenant."), subject.ToString("N"));
@@ -71,6 +126,10 @@ public sealed class SocialSecrets(ISecretVault vault, ITenantContext tenant)
     public Task<string> StoreTokenAsync(Guid accountId, string token, CancellationToken ct) => vault.StoreAsync(Scope(TokenPurpose, accountId), token, ct);
     public Task<string> RevealTokenAsync(Guid accountId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(TokenPurpose, accountId), reference, ct);
     public Task ForgetTokenAsync(Guid accountId, string reference, CancellationToken ct) => vault.DeleteAsync(Scope(TokenPurpose, accountId), reference, ct);
+
+    public Task<string> StoreUploadAsync(Guid postId, string sessionUri, CancellationToken ct) => vault.StoreAsync(Scope(UploadPurpose, postId), sessionUri, ct);
+    public Task<string> RevealUploadAsync(Guid postId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(UploadPurpose, postId), reference, ct);
+    public Task ForgetUploadAsync(Guid postId, string reference, CancellationToken ct) => vault.DeleteAsync(Scope(UploadPurpose, postId), reference, ct);
 
     public Task<string> StoreOAuthAsync(Guid stateId, string secret, CancellationToken ct) => vault.StoreAsync(Scope(OAuthPurpose, stateId), secret, ct);
     public Task<string> RevealOAuthAsync(Guid stateId, string reference, CancellationToken ct) => vault.RevealAsync(Scope(OAuthPurpose, stateId), reference, ct);

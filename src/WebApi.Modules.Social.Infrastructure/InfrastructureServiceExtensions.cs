@@ -30,11 +30,19 @@ public static class InfrastructureServiceExtensions
 
         services.AddHttpClient(TelegramNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
         services.AddHttpClient(FacebookNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
+        // The upload sends chunks of megabytes: a longer timeout. The file's host is read without following redirects (they could leave the allowed hosts).
+        services.AddHttpClient(YouTubeNetwork.ClientName, http => http.Timeout = TimeSpan.FromMinutes(5)).RemoveAllLoggers();
+        services.AddHttpClient(YouTubeNetwork.SourceClientName, http => http.Timeout = TimeSpan.FromMinutes(30)).RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHttpClient(SocialGateway.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20)).RemoveAllLoggers();
 
         services.AddScoped<ISocialNetwork, TelegramNetwork>();
         services.AddScoped<ISocialNetwork, FacebookNetwork>();
         services.AddScoped<IFacebookOAuth, FacebookOAuth>();
+        services.AddScoped<ISocialNetwork, YouTubeNetwork>();
+        services.AddScoped<IYouTubeOAuth, YouTubeOAuth>();
+        services.AddScoped<IYouTubeClient, YouTubeClient>();
+        services.AddScoped<IVideoSource, HttpVideoSource>();
 
         services.AddHostedService<Scheduling.SocialScheduler>();
 
