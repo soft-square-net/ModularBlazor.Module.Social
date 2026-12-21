@@ -17,7 +17,7 @@ public sealed class ListAccountsHandler(IReadRepository<SocialAccount> accounts)
 /// <summary>What the Accounts page needs to gate its Connect buttons.</summary>
 public sealed record GetReadinessQuery : IQuery<Result<ReadinessDto>>;
 
-public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions<SocialOptions> options, SocialNetworks networks, Settings.PlatformApps apps)
+public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions<SocialOptions> options, SocialNetworks networks, Settings.PlatformApps apps, Stats.UsageBudget budget)
     : IQueryHandler<GetReadinessQuery, Result<ReadinessDto>>
 {
     public async ValueTask<Result<ReadinessDto>> Handle(GetReadinessQuery query, CancellationToken ct)
@@ -27,7 +27,9 @@ public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions
         return new ReadinessDto(LegalEntityDto.From(status), status.IsComplete,
             networks.Get(SocialNetworkKeys.Telegram) is not null, networks.Get(SocialNetworkKeys.Facebook) is not null && o.Facebook.Configured,
             string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl, await apps.MailboxSetAsync(ct), status.PlatformAppsComplete,
-            networks.Get(SocialNetworkKeys.YouTube) is not null && o.YouTube.Configured, o.YouTube.ApiProjectAudited);
+            networks.Get(SocialNetworkKeys.YouTube) is not null && o.YouTube.Configured, o.YouTube.ApiProjectAudited,
+            networks.Get(SocialNetworkKeys.X) is not null && o.X.Configured, o.X.CostPerPostUsd, o.X.MonthlySpendCapUsd, await budget.UsedAsync(SocialNetworkKeys.X, ct) / 1_000_000m,
+            networks.Get(SocialNetworkKeys.Instagram) is not null && o.Instagram.Configured(o.Facebook), o.Instagram.AppReviewed);
     }
 }
 

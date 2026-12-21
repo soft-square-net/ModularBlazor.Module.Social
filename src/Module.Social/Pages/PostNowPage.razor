@@ -87,6 +87,10 @@
           <div class="social-counter @(counter.Used > counter.Limit ? "social-counter-over" : "social-muted")">
             @string.Format(L["{0} of {1} characters"], counter.Used, counter.Limit)
           </div>
+          @if (_teaser?.Limits.FirstOrDefault(l => l.Network == counter.Network)?.EstimatedCostUsd is { } cost)
+          {
+            <div class="mud-typography mud-typography-caption social-warn">@string.Format(L["X is paid per use: this post is estimated to cost {0} USD against the monthly cap."], cost.ToString("0.####"))</div>
+          }
         }
       </div>
 
@@ -174,7 +178,7 @@
     {
       var account = _accounts.FirstOrDefault(a => a.Id.ToString() == _accountId);
       var limit = account is null ? null : _teaser?.Limits.FirstOrDefault(l => l.Network == account.Network);
-      return limit is null ? null : new NetworkLimit { Network = limit.Network, Limit = limit.Limit, Overhead = limit.Overhead, Used = TeaserText.Count(_text) + limit.Overhead };
+      return limit is null ? null : new NetworkLimit { Network = limit.Network, Limit = limit.Limit, Overhead = limit.Overhead, Used = (limit.Network == "x" ? XTextCounter.Count(_text) : TeaserText.Count(_text)) + limit.Overhead };
     }
   }
 

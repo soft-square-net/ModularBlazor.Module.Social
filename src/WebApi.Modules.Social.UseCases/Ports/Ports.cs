@@ -65,6 +65,55 @@ public interface IYouTubeOAuth
     Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
 }
 
+/// <summary>The X sign-in's server side (OAuth 2.0 with PKCE; the module keeps the refresh token).</summary>
+public interface IXOAuth
+{
+    string BuildAuthorizeUrl(string state, string codeChallenge);
+    /// <summary>Exchanges the code for a <em>refresh</em> token (needs the offline.access scope).</summary>
+    Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
+}
+
+public sealed record XUser(string Id, string Username, string? Name);
+
+/// <param name="Image">Opens the picture to attach (null: a post without one).</param>
+public sealed record XPost(string RefreshToken, string Text, Func<CancellationToken, Task<NetworkOutcome<VideoFile>>>? Image);
+
+/// <summary>
+/// X's API v2 as the module needs it, behind one port. A refresh token goes in; X <b>rotates</b> it on every use, so the client reports the new one through
+/// <see cref="CredentialRotation"/> and the caller saves it (see <see cref="AccountCredentials"/>).
+/// </summary>
+public interface IXClient
+{
+    Task<NetworkOutcome<XUser>> GetMeAsync(string refreshToken, CancellationToken ct);
+    /// <summary>Posts (with the picture uploaded first, when there is one) and returns the post's id.</summary>
+    Task<NetworkOutcome<string>> PostAsync(XPost post, CancellationToken ct);
+    Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string postId, CancellationToken ct);
+    /// <summary>The post's public metrics (impressions, likes, reposts + quotes, replies).</summary>
+    Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string postId, CancellationToken ct);
+}
+
+/// <summary>An Instagram professional account found through a Facebook Page, with the Page's token (kept on the server).</summary>
+public sealed record InstagramAccountInfo(string Id, string Username, string PageId, string PageName, string PageAccessToken);
+
+/// <summary>The Meta business login for Instagram (the same Meta app as Facebook's, the Instagram permissions).</summary>
+public interface IInstagramOAuth
+{
+    string BuildAuthorizeUrl(string state, string codeChallenge);
+    Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
+    /// <summary>The Instagram professional accounts linked to the Pages the user manages.</summary>
+    Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct);
+}
+
+/// <summary>Instagram's content publishing and reading over the Graph API, behind one port. The token is the linked Page's.</summary>
+public interface IInstagramClient
+{
+    Task<NetworkOutcome<ConnectedTarget>> GetAccountAsync(string token, string igUserId, CancellationToken ct);
+    /// <summary>Two steps: makes a media container for the public image address, waits until Meta has it ready, then publishes it. Returns the media id and its permalink.</summary>
+    Task<NetworkOutcome<PublishedItem>> PublishImageAsync(string token, string igUserId, string imageUrl, string caption, CancellationToken ct);
+    Task<NetworkOutcome<PostStats>> GetStatsAsync(string token, string mediaId, CancellationToken ct);
+    Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string token, string mediaId, string? cursor, int max, CancellationToken ct);
+}
+
 public sealed record YouTubeChannel(string Id, string Title);
 
 /// <summary>A file to upload, opened at a position. Disposing closes the stream.</summary>

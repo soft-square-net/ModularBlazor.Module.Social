@@ -665,8 +665,8 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<int>("Units")
-                        .HasColumnType("integer");
+                    b.Property<long>("Units")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

@@ -23,7 +23,7 @@ public sealed class PreviewTeaserHandler(IPublishedStorySource stories, SocialNe
 
         var text = TeaserText.FromTitle(story.Title);
         var limits = SocialNetworkKeys.All.Select(networks.Get).OfType<ISocialNetwork>()
-            .Select(n => new NetworkLimit(n.Key, n.Limit(story.ImageUrl is not null), n.Measure(text, StoryLinks.Tagged(link, n.Key, options.Value)), n.Measure("", StoryLinks.Tagged(link, n.Key, options.Value)))).ToList();
+            .Select(n => new NetworkLimit(n.Key, n.Limit(story.ImageUrl is not null), n.Measure(text, StoryLinks.Tagged(link, n.Key, options.Value)), n.Measure("", StoryLinks.Tagged(link, n.Key, options.Value)), n.Key == SocialNetworkKeys.X ? options.Value.X.CostPerPostUsd : null)).ToList();
         return new TeaserDto(story.PublicId, story.Culture, story.Languages, story.Title, text, link, story.ImageUrl, story.Revision, limits);
     }
 }
@@ -118,7 +118,7 @@ public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks
 public sealed record DeletePostCommand(Guid Id) : ICommand<Result<PostDto>>;
 
 public sealed class DeletePostHandler(IRepository<SocialPost> posts, IRepository<SocialAccount> accounts, SocialNetworks networks, SocialSecrets secrets,
-    AuditTrail audit, IAccessScopes access, TimeProvider clock, Stats.CommentPurger purger) : ICommandHandler<DeletePostCommand, Result<PostDto>>
+    AuditTrail audit, IAccessScopes access, TimeProvider clock, Stats.CommentPurger purger, Accounts.AccountCredentials credentials) : ICommandHandler<DeletePostCommand, Result<PostDto>>
 {
     public async ValueTask<Result<PostDto>> Handle(DeletePostCommand command, CancellationToken ct)
     {
@@ -135,6 +135,7 @@ public sealed class DeletePostHandler(IRepository<SocialPost> posts, IRepository
 
         var token = await secrets.RevealTokenAsync(account.Id, account.SecretRef!, ct);
         var outcome = await provider.DeleteAsync(new DeleteRequest(token, account.ExternalId, post.ExternalId), ct);
+        await credentials.SaveRotatedAsync(account, ct);
         if (!outcome.Ok) return outcome.Error!.ToResult<PostDto>();
 
         post.MarkDeleted(clock.GetUtcNow());

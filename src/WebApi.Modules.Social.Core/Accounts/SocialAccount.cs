@@ -64,6 +64,16 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         };
     }
 
+    /// <summary>The network issued a new credential in place of the stored one (X rotates its refresh token on every use). Returns the replaced reference, to forget.</summary>
+    public string? RotateSecret(string secretRef)
+    {
+        if (string.IsNullOrWhiteSpace(secretRef)) throw new DomainException("An account needs its stored token.");
+        var old = SecretRef;
+        SecretRef = secretRef;
+        Version++;
+        return old;
+    }
+
     /// <summary>Connects the same account again (a new token): back to Connected. Returns the replaced reference, to forget.</summary>
     public string? Reconnect(string displayName, string secretRef, string by, DateTimeOffset now)
     {

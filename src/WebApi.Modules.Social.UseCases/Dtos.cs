@@ -33,7 +33,8 @@ public sealed record PostPage(IReadOnlyList<PostDto> Items, int Page, int PageSi
 /// What a network allows for the teaser: its limit, how the network counts the original text (not string.Length), and what
 /// the post adds to the text it is counted with (Telegram counts the link too): count an edited text as its code points plus <see cref="Overhead"/>.
 /// </summary>
-public sealed record NetworkLimit(string Network, int Limit, int Used, int Overhead);
+/// <param name="EstimatedCostUsd">What one post to this network is estimated to cost (X only: it is pay-per-use); null for the free ones.</param>
+public sealed record NetworkLimit(string Network, int Limit, int Used, int Overhead, decimal? EstimatedCostUsd = null);
 
 public sealed record TeaserDto(string StoryId, string Culture, IReadOnlyList<string> Languages, string Title, string Text, string LinkUrl,
     string? ImageUrl, string Revision, IReadOnlyList<NetworkLimit> Limits);
@@ -53,7 +54,8 @@ public sealed record SignerDto(string DisplayName, string? PositionTitleEn, stri
 
 /// <summary>What the Accounts page needs: whether Connect may be used, and which networks this platform offers.</summary>
 public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet, bool CanConnectFacebook,
-    bool YouTubeAvailable = false, bool YouTubeApiAudited = false);
+    bool YouTubeAvailable = false, bool YouTubeApiAudited = false, bool XAvailable = false, decimal XCostPerPostUsd = 0, decimal XMonthlyCapUsd = 0, decimal XSpentUsd = 0,
+    bool InstagramAvailable = false, bool InstagramAppReviewed = false);
 
 /// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only).</summary>
 public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity);

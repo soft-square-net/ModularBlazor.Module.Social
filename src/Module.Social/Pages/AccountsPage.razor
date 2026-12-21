@@ -112,6 +112,53 @@
                 disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.YouTubeAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect YouTube"]</button>
       </div>
     </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["X account"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["You sign in at X and allow the platform's app to post for you. The account's refresh token is stored protected and is never shown."]
+      </p>
+      @if (_readiness is { XAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["X is not set up on this platform yet (the platform's X client)."]</p>
+      }
+      @if (_readiness is { XAvailable: true })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @string.Format(L["The X API is paid per use. Estimated cost of one post: {0} USD. Spent this month (estimate): {1} USD of a cap of {2} USD."],
+              (_readiness.XCostPerPostUsd ?? 0).ToString("0.####"), (_readiness.XSpentUsd ?? 0).ToString("0.####"), (_readiness.XMonthlyCapUsd ?? 0).ToString("0.####"))
+        </p>
+        @if ((_readiness.XMonthlyCapUsd ?? 0) <= 0)
+        {
+          <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@L["The monthly spend cap is not set, so posting to X is blocked. Ask an administrator to set Social:X:MonthlySpendCapUsd."]</p>
+        }
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectXAsync"
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.XAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect X"]</button>
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Instagram account"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["An Instagram professional account linked to a Facebook Page. You sign in with Meta and allow the platform's app to publish images and read comments and numbers. Posts need an image."]
+      </p>
+      @if (_readiness is { InstagramAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["Instagram is not set up on this platform yet (the Meta app and its Instagram redirect address)."]</p>
+      }
+      @if (_readiness is { InstagramAppReviewed: not true })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+          @L["Meta has not approved the platform's app for Instagram yet (App Review). Until it does, only people with a role on the Meta app (administrators, developers, testers) can connect an account and post, and other accounts are refused by Meta."]
+        </p>
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectInstagramAsync"
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || _readiness?.InstagramAvailable != true || _readiness?.ContactMailboxSet != true)">@L["Connect Instagram"]</button>
+      </div>
+    </section>
   }
 
   <section class="mud-paper mud-elevation-1 social-card">
@@ -218,6 +265,18 @@
   {
     var start = await Api.StartYouTubeAsync();
     Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to Google; it comes back to /social/oauth/youtube
+  });
+
+  private Task ConnectXAsync() => RunAsync(async () =>
+  {
+    var start = await Api.StartXAsync();
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to X; it comes back to /social/oauth/x
+  });
+
+  private Task ConnectInstagramAsync() => RunAsync(async () =>
+  {
+    var start = await Api.StartInstagramAsync();
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to Meta; it comes back to /social/oauth/instagram
   });
 
   private async Task DisconnectAsync(AccountDto account)

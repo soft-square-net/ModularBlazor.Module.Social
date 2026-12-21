@@ -34,11 +34,19 @@ public static class InfrastructureServiceExtensions
         services.AddHttpClient(YouTubeNetwork.ClientName, http => http.Timeout = TimeSpan.FromMinutes(5)).RemoveAllLoggers();
         services.AddHttpClient(YouTubeNetwork.SourceClientName, http => http.Timeout = TimeSpan.FromMinutes(30)).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(XNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
         services.AddHttpClient(SocialGateway.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20)).RemoveAllLoggers();
 
         services.AddScoped<ISocialNetwork, TelegramNetwork>();
         services.AddScoped<ISocialNetwork, FacebookNetwork>();
-        services.AddScoped<IFacebookOAuth, FacebookOAuth>();
+        services.AddScoped<FacebookOAuth>();
+        services.AddScoped<IFacebookOAuth>(sp => sp.GetRequiredService<FacebookOAuth>());
+        services.AddScoped<ISocialNetwork, XNetwork>();
+        services.AddScoped<IXOAuth, XOAuth>();
+        services.AddScoped<IXClient, XClient>();
+        services.AddScoped<ISocialNetwork, InstagramNetwork>();
+        services.AddScoped<IInstagramOAuth, InstagramOAuth>();
+        services.AddScoped<IInstagramClient, InstagramClient>();
         services.AddScoped<ISocialNetwork, YouTubeNetwork>();
         services.AddScoped<IYouTubeOAuth, YouTubeOAuth>();
         services.AddScoped<IYouTubeClient, YouTubeClient>();

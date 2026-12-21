@@ -240,6 +240,89 @@ public sealed class FakeYouTubeOAuth : IYouTubeOAuth
 }
 
 /// <summary>The outbox, as far as a test sees it: what the module announced.</summary>
+/// <summary>X's API as the port promises it, played by hand: it rotates the refresh token on every call like X does (and keeps a list of the tokens it accepts).</summary>
+public sealed class FakeXClient(CredentialRotation rotation) : IXClient
+{
+    public string Current { get; set; } = "X-REFRESH-1";
+    public int Rotations;
+    public XUser Me { get; set; } = new("1001", "newsroom", "غرفة الأخبار");
+    public NetworkError? PostError { get; set; }
+    public List<string> Posted { get; } = [];
+    public List<string> TokensSeen { get; } = [];
+    public int Posts, Deletes, StatsReads, ImagesOpened;
+    public PostStats Stats { get; set; } = new(500, 20, 7, 4);
+
+    /// <summary>X's refresh token is single use: a token that is not the current one is refused, the current one is replaced.</summary>
+    private NetworkOutcome<T>? Spend<T>(string token)
+    {
+        TokensSeen.Add(token);
+        if (token != Current) return NetworkOutcome<T>.Fail(NetworkErrorKind.Token, "X refused the account's access.");
+        Current = "X-REFRESH-" + (++Rotations + 1);
+        rotation.Set(Current);
+        return null;
+    }
+
+    public Task<NetworkOutcome<XUser>> GetMeAsync(string refreshToken, CancellationToken ct) =>
+        Task.FromResult(Spend<XUser>(refreshToken) ?? NetworkOutcome<XUser>.Success(Me));
+
+    public async Task<NetworkOutcome<string>> PostAsync(XPost post, CancellationToken ct)
+    {
+        Posts++;
+        if (Spend<string>(post.RefreshToken) is { } refused) return refused;
+        if (PostError is { } e) return NetworkOutcome<string>.Fail(e.Kind, e.Message, e.RetryAfter);
+        if (post.Image is not null)
+        {
+            var opened = await post.Image(ct);
+            if (!opened.Ok) return NetworkOutcome<string>.Fail(opened.Error!.Kind, opened.Error.Message);
+            ImagesOpened++;
+            await opened.Value!.DisposeAsync();
+        }
+        Posted.Add(post.Text);
+        return NetworkOutcome<string>.Success("19000000000000" + Posts);
+    }
+
+    public Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string postId, CancellationToken ct) { Deletes++; return Task.FromResult(Spend<bool>(refreshToken) ?? NetworkOutcome<bool>.Success(true)); }
+
+    public Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string postId, CancellationToken ct) { StatsReads++; return Task.FromResult(Spend<PostStats>(refreshToken) ?? NetworkOutcome<PostStats>.Success(Stats)); }
+}
+
+public sealed class FakeXOAuth : IXOAuth
+{
+    public string BuildAuthorizeUrl(string state, string codeChallenge) => $"https://x.test/authorize?state={state}&code_challenge={codeChallenge}";
+    public NetworkOutcome<string> Exchanged { get; set; } = NetworkOutcome<string>.Success("X-REFRESH-1");
+    public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(Exchanged);
+}
+
+/// <summary>Instagram's publishing as the port promises it: records the caption and image, and can fail.</summary>
+public sealed class FakeInstagramClient : IInstagramClient
+{
+    public List<(string Image, string Caption)> Published { get; } = [];
+    public NetworkError? PublishError { get; set; }
+    public int StatsReads, CommentReads;
+    public List<string> TokensSeen { get; } = [];
+    public PostStats Stats { get; set; } = new(null, 12, null, 3);
+    public Task<NetworkOutcome<ConnectedTarget>> GetAccountAsync(string token, string igUserId, CancellationToken ct) =>
+        Task.FromResult(NetworkOutcome<ConnectedTarget>.Success(new ConnectedTarget(igUserId, "@newsroom_ig")));
+    public Task<NetworkOutcome<PublishedItem>> PublishImageAsync(string token, string igUserId, string imageUrl, string caption, CancellationToken ct)
+    {
+        TokensSeen.Add(token);
+        if (PublishError is { } e) return Task.FromResult(NetworkOutcome<PublishedItem>.Fail(e.Kind, e.Message, e.RetryAfter));
+        Published.Add((imageUrl, caption));
+        return Task.FromResult(NetworkOutcome<PublishedItem>.Success(new PublishedItem("1789" + Published.Count, "https://www.instagram.com/p/ABC/")));
+    }
+    public Task<NetworkOutcome<PostStats>> GetStatsAsync(string token, string mediaId, CancellationToken ct) { StatsReads++; return Task.FromResult(NetworkOutcome<PostStats>.Success(Stats)); }
+    public Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string token, string mediaId, string? cursor, int max, CancellationToken ct) { CommentReads++; return Task.FromResult(NetworkOutcome<CommentBatch>.Success(new CommentBatch([], null))); }
+}
+
+public sealed class FakeInstagramOAuth : IInstagramOAuth
+{
+    public List<InstagramAccountInfo> Accounts { get; } = [new("1784", "newsroom_ig", "555", "صفحة الأخبار", "PAGE-TOKEN-1")];
+    public string BuildAuthorizeUrl(string state, string codeChallenge) => $"https://meta.test/dialog?state={state}&code_challenge={codeChallenge}";
+    public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(NetworkOutcome<string>.Success("USER-TOKEN-1"));
+    public Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct) =>
+        Task.FromResult(NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>.Success(Accounts));
+}
+
 public sealed class FakeEvents : IIntegrationEvents
 {
     public List<IntegrationEnvelope> Published { get; } = [];
@@ -268,6 +351,11 @@ public sealed class Harness : IDisposable
     public FakeFacebookOAuth OAuth { get; } = new();
     public FakeYouTubeClient YouTube { get; } = new();
     public FakeVideoSource VideoFiles { get; } = new();
+    public CredentialRotation Rotation { get; } = new();
+    public FakeXClient XApi { get; }
+    public FakeXOAuth XOAuth { get; } = new();
+    public FakeInstagramClient InstagramApi { get; } = new();
+    public FakeInstagramOAuth InstagramOAuth { get; } = new();
     public FakeYouTubeOAuth YouTubeOAuth { get; } = new();
     public IAccessScopes Access { get; } = Substitute.For<IAccessScopes>();
     public FakeEvents Events { get; } = new();
@@ -275,7 +363,9 @@ public sealed class Harness : IDisposable
     /// <summary>Who holds the approval permission on a record (the platform's own check, as the module sees its answer).</summary>
     public HashSet<string> Approvers { get; } = ["approver-1", "approver-2"];
     public SocialOptions Settings { get; } = new() { SiteBaseUrl = "https://news.test", Facebook = { AppId = "1234", AppSecret = "fake-app-secret", RedirectUri = "https://app.test/social/oauth/facebook" },
-        YouTube = { ClientId = "client-1", ClientSecret = "fake-client-secret", RedirectUri = "https://app.test/social/oauth/youtube" } };
+        YouTube = { ClientId = "client-1", ClientSecret = "fake-client-secret", RedirectUri = "https://app.test/social/oauth/youtube" },
+        X = { ClientId = "x-client", ClientSecret = "fake-x-secret", RedirectUri = "https://app.test/social/oauth/x" },
+        Instagram = { RedirectUri = "https://app.test/social/oauth/instagram" } };
 
     public EfRepository<SocialDbContext, SocialAccount> Accounts { get; }
     public EfRepository<SocialDbContext, SocialPost> Posts { get; }
@@ -308,9 +398,10 @@ public sealed class Harness : IDisposable
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
-        Networks = new SocialNetworks([Telegram, Facebook, new YouTubeNetwork(YouTube, VideoFiles)]);
+        XApi = new FakeXClient(Rotation);
+        Networks = new SocialNetworks([Telegram, Facebook, new YouTubeNetwork(YouTube, VideoFiles), new XNetwork(XApi, VideoFiles, Options), new InstagramNetwork(InstagramApi, Options)]);
         AuditTrail = new AuditTrail(Audit, Access, Clock);
-        Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal);
+        Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal, Rotation);
     }
 
     public void SignInAs(string user) => Access.UserId.Returns(user);
@@ -327,7 +418,7 @@ public sealed class Harness : IDisposable
     public SubmitPostHandler SubmitPost() => new(Guard, Submitter, Posts, AuditTrail);
     /// <summary>The next calls are the workflow engine's: its service identity, not acting as anyone.</summary>
     public void AsEngine() => Access.UserId.Returns(Engine);
-    public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock, Videos, Events);
+    public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock, Videos, Events, Credentials, Budget);
     public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
     public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
     public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance, Purger);
@@ -338,7 +429,7 @@ public sealed class Harness : IDisposable
     public CreateRuleHandler CreateRule() => new(Rules, Accounts, AuditTrail, Access, Clock);
     public UpdateRuleHandler UpdateRule() => new(Rules, Accounts, AuditTrail, Clock);
     public DeleteRuleHandler DeleteRule() => new(Rules, AuditTrail);
-    public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock, Purger);
+    public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock, Purger, Credentials);
     public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock);
     public GetSettingsHandler GetSettings() => new(Apps, Legal);
@@ -353,9 +444,33 @@ public sealed class Harness : IDisposable
     public ListEmbedsHandler ListEmbeds() => new(Posts, Videos, Options);
     public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Access, Clock);
+    public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail);
+    public GetReadinessHandler Readiness() => new(Legal, Options, Networks, Apps, Budget);
+    public StartXHandler StartX() => new(XOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
+    public CompleteXHandler CompleteX() => new(XOAuth, Secrets, States, Connector, Access, Clock);
+    public InstagramAccounts IgAccounts => new(InstagramOAuth, Connector, Secrets, States, Clock);
+    public StartInstagramHandler StartInstagram() => new(InstagramOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
+    public CompleteInstagramHandler CompleteInstagram() => new(InstagramOAuth, Secrets, States, IgAccounts, Access, Clock);
+    public SelectInstagramAccountHandler SelectInstagram() => new(Secrets, States, IgAccounts, Access, Clock);
+
+    /// <summary>A connected X account through the real connector (the refresh token "X-REFRESH-1" is the one X would have issued; connecting rotates it once).</summary>
+    public async Task<SocialAccount> ConnectedXAsync()
+    {
+        var result = await Connector.ConnectAsync(SocialNetworkKeys.X, XApi.Current, "", default);
+        Assert.True(result.IsSuccess, string.Join(";", result.Errors));
+        return (await Accounts.GetByIdAsync(result.Value.Id))!;
+    }
+
+    public async Task<SocialAccount> ConnectedInstagramAsync()
+    {
+        var result = await Connector.ConnectAsync(SocialNetworkKeys.Instagram, "PAGE-TOKEN-1", "1784", default);
+        Assert.True(result.IsSuccess, string.Join(";", result.Errors));
+        return (await Accounts.GetByIdAsync(result.Value.Id))!;
+    }
+
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.CommentPurger Purger => new(Comments, Metrics, AuditTrail);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.UsageBudget Budget => new(Usage, Options, Clock);
-    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner Metric => new(Metrics, Posts, Accounts, Comments, Networks, Secrets, Budget, AuditTrail, Events, Options, Clock,
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner Metric => new(Metrics, Posts, Accounts, Comments, Networks, Secrets, Budget, AuditTrail, Credentials, Events, Options, Clock,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner>.Instance);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.GetStoryStatsHandler StoryStats() => new(Posts, Metrics, Comments, Accounts, Networks);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.GetPostStatsHandler PostStats() => new(Posts, Metrics, Comments, Accounts, Networks);

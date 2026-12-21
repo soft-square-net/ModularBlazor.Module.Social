@@ -142,3 +142,74 @@ public sealed class CompleteYouTube : IEndpoint
     private static async Task<Results<Ok<AccountDto>, ProblemHttpResult>> HandleAsync(CompleteYouTubeRequest request, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CompleteYouTubeCommand(request.Code, request.State), ct)).ToOkResult();
 }
+
+/// <summary>POST /accounts/x/start: the address to send the browser to, and the state it will come back with.</summary>
+public sealed class StartX : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/x/start", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_StartX")
+            .WithSummary("Start the X sign-in (state and PKCE kept on the server).");
+
+    private static async Task<Results<Ok<XStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new StartXCommand(), ct)).ToOkResult();
+}
+
+/// <summary>POST /accounts/x/complete: the code and state the browser came back with (the client's callback page sends them).</summary>
+public sealed class CompleteX : IEndpoint
+{
+    public sealed record CompleteXRequest(string Code, string State);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/x/complete", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_CompleteX")
+            .WithSummary("Finish the X sign-in: connects the account.");
+
+    private static async Task<Results<Ok<AccountDto>, ProblemHttpResult>> HandleAsync(CompleteXRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CompleteXCommand(request.Code, request.State), ct)).ToOkResult();
+}
+
+/// <summary>POST /accounts/instagram/start: the address to send the browser to, the state, and whether Meta has reviewed the app.</summary>
+public sealed class StartInstagram : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/instagram/start", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_StartInstagram")
+            .WithSummary("Start the Meta sign-in for Instagram (state and PKCE kept on the server).");
+
+    private static async Task<Results<Ok<InstagramStartDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new StartInstagramCommand(), ct)).ToOkResult();
+}
+
+/// <summary>POST /accounts/instagram/complete: the code and state the browser came back with.</summary>
+public sealed class CompleteInstagram : IEndpoint
+{
+    public sealed record CompleteInstagramRequest(string Code, string State);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/instagram/complete", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_CompleteInstagram")
+            .WithSummary("Finish the Instagram sign-in: connects the account, or lists the accounts to choose from.");
+
+    private static async Task<Results<Ok<InstagramCompleteDto>, ProblemHttpResult>> HandleAsync(CompleteInstagramRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CompleteInstagramCommand(request.Code, request.State), ct)).ToOkResult();
+}
+
+/// <summary>POST /accounts/instagram/select: the account chosen when the user has several.</summary>
+public sealed class SelectInstagramAccount : IEndpoint
+{
+    public sealed record SelectInstagramAccountRequest(string State, string AccountId);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder accounts) =>
+        accounts.MapPost("/instagram/select", HandleAsync)
+            .RequirePermission(SocialPermissions.AccountsManage)
+            .WithName("Social_SelectInstagramAccount")
+            .WithSummary("Connect the chosen Instagram account.");
+
+    private static async Task<Results<Ok<InstagramCompleteDto>, ProblemHttpResult>> HandleAsync(SelectInstagramAccountRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SelectInstagramAccountCommand(request.State, request.AccountId), ct)).ToOkResult();
+}

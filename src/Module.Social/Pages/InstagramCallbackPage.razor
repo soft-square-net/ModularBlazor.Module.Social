@@ -1,0 +1,86 @@
+@page "/social/oauth/instagram"
+@inherits SocialPageBase
+
+@*
+  Where Meta sends the browser back after the Instagram sign-in (the Meta app's Instagram redirect address). It hands the code and the
+  state in the address to the API as the signed-in user: the API checks the state (single use, short lived, the same
+  user and tenant that started it) and keeps the tokens on the server. A user with several linked Instagram accounts chooses one here.
+*@
+
+<PageHeader Title="@L["Connect Instagram"]" />
+
+<div class="mud-container social-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (!string.IsNullOrEmpty(MetaError))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@L["Instagram did not let you in:"] <bdi>@MetaError</bdi></p>
+  }
+  else if (_choices is { Count: > 0 })
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Choose the Instagram account"]</h2>
+      <ul class="social-list">
+        @foreach (var ig in _choices)
+        {
+          <li>
+            <label><input type="radio" name="social-page" checked="@(_chosen == ig.Id)" @onchange="() => _chosen = ig.Id" /> <bdi>@ig.Username</bdi></label>
+          </li>
+        }
+      </ul>
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SelectAsync" disabled="@(Busy || _chosen is null)">@L["Connect this account"]</button>
+      </div>
+    </section>
+  }
+  else if (_done)
+  {
+    <p class="mud-typography mud-typography-body1" role="status">@L["The Instagram account is connected."]</p>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["Finishing the sign-in…"]</p>
+  }
+
+  <div class="social-actions">
+    <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="social/accounts">@L["Back to the accounts"]</a>
+  </div>
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+  [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+  [SupplyParameterFromQuery(Name = "error_description")] public string? MetaError { get; set; }
+  [SupplyParameterFromQuery(Name = "error")] public string? MetaErrorCode { get; set; }
+
+  private IReadOnlyList<InstagramAccountDto>? _choices;
+  private string? _chosen;
+  private bool _done;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    if (MetaError is null && MetaErrorCode is not null) MetaError = MetaErrorCode;
+    if (!string.IsNullOrEmpty(MetaError)) { StateHasChanged(); return; }
+    if (string.IsNullOrEmpty(Code) || string.IsNullOrEmpty(State))
+    {
+      Error = L["The sign-in did not come back with a code. Start it again from the accounts page."];
+      StateHasChanged();
+      return;
+    }
+    await RunAsync(async () => Apply(await Api.CompleteInstagramAsync(new CompleteInstagramRequest { Code = Code, State = State })));
+  }
+
+  private Task SelectAsync() =>
+    RunAsync(async () => Apply(await Api.SelectInstagramAccountAsync(new SelectInstagramAccountRequest { State = State ?? "", AccountId = _chosen ?? "" })));
+
+  private void Apply(InstagramCompleteDto answer)
+  {
+    _choices = answer.Choices.Count > 0 ? [.. answer.Choices] : null;
+    _done = answer.Account is not null;
+    if (_done) Nav.NavigateTo("social/accounts");
+  }
+}

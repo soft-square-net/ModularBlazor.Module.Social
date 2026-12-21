@@ -95,6 +95,14 @@ schedules the next read by the post's age or backs off after a failure. Comments
 bidirectional overrides, and are deleted by retention, on unpublish, on takedown and on request. See the README ("Numbers and comments (S5)") for
 the settings, the quota handling, the optional `social.metrics-snapshot.v1` event and what is not verified.
 
+## X and Instagram
+
+`XNetwork` hands the post to `IXClient` (OAuth 2.0 refresh token; X rotates it per use, so the client reports the new one through the scoped `CredentialRotation` and `AccountCredentials` saves it after every call,
+including failed ones and the connect call). X's length rules are only in `XTextCounter`. X is pay per use: `UsageBudget` counts the estimated cost in micro-dollars per calendar month against
+`Social:X:MonthlySpendCapUsd` (0 blocks), in `PostSender` before the call (refunded when the call did not reach X) and in the poller before each read. `InstagramNetwork` publishes an image (public https
+address on an allowed host) through `IInstagramClient`: create the media container, poll `status_code`, publish. Both implement the S5 read-back (X: numbers only; Instagram: numbers and comments). Instagram's
+App Review state is the setting `Social:Instagram:AppReviewed`, shown on the Accounts page. See the README ("X and Instagram (S6)") for the settings and what is not verified.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

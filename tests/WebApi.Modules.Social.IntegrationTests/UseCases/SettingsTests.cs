@@ -86,7 +86,7 @@ public class SettingsTests : IDisposable
 
         Assert.True((await _h.Connector.ConnectAsync("telegram", "TG-TOKEN", "@newsroom", default)).IsSuccess);
 
-        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps);
+        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps, _h.Budget);
         var readiness = (await handler.Handle(new GetReadinessQuery(), default)).Value;
         Assert.True(readiness.CanConnect);
         Assert.False(readiness.CanConnectFacebook);
@@ -108,7 +108,7 @@ public class SettingsTests : IDisposable
     [Fact]
     public async Task Readiness_says_whether_the_mailbox_is_set()
     {
-        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps);
+        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps, _h.Budget);
         Assert.False((await handler.Handle(new GetReadinessQuery(), default)).Value.ContactMailboxSet);
         await _h.SetMailboxAsync();
         Assert.True((await handler.Handle(new GetReadinessQuery(), default)).Value.ContactMailboxSet);

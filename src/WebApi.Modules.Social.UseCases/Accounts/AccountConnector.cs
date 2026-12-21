@@ -10,7 +10,7 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 /// audits it. Connecting the same account again replaces its token. Shared by the Telegram and Facebook use cases.
 /// </summary>
 public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal)
+    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal, CredentialRotation? rotation = null)
 {
     /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
     public async Task<Result> CheckReadyAsync(bool platformApps, CancellationToken ct)
@@ -26,7 +26,7 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
     public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
-        var ready = await CheckReadyAsync(network is SocialNetworkKeys.Facebook or SocialNetworkKeys.YouTube, ct);
+        var ready = await CheckReadyAsync(network is SocialNetworkKeys.Facebook or SocialNetworkKeys.YouTube or SocialNetworkKeys.X or SocialNetworkKeys.Instagram, ct);
         if (!ready.IsSuccess) return ready.As<AccountDto>();
 
         var provider = networks.Get(network);
@@ -35,6 +35,8 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
         var confirmed = await provider.ConnectAsync(new ConnectRequest(credential, target), ct);
         if (!confirmed.Ok) return confirmed.Error!.ToResult<AccountDto>();
         var found = confirmed.Value!;
+        // X replaces the refresh token when it is used (the connect call used it): keep the new one, the one that came in is dead.
+        if (rotation?.Take() is { Length: > 0 } rotated) credential = rotated;
 
         var now = clock.GetUtcNow();
         var existing = await accounts.FirstOrDefaultAsync(new AccountByExternalIdSpec(network, found.ExternalId), ct);

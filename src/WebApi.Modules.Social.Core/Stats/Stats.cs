@@ -121,11 +121,12 @@ public sealed class ApiUsage : AggregateRoot<Guid>, ITenantOwned
     public string Network { get; private set; } = "";
     /// <summary>The network's quota day, as yyyy-MM-dd.</summary>
     public string Day { get; private set; } = "";
-    public int Units { get; private set; }
+    /// <summary>Calls or quota units, or micro-dollars (millionths of a US dollar) for a spend cap: a long, so a cap of thousands of dollars fits.</summary>
+    public long Units { get; private set; }
     public int Version { get; private set; }
 
     public static ApiUsage Start(string network, string day) => new() { Id = Guid.NewGuid(), Network = network, Day = day };
-    public void Add(int units) { Units += Math.Max(0, units); Version++; }
+    public void Add(long units) { Units = Math.Max(0, Units + units); Version++; }
 }
 
 /// <summary>Cleans what a network sent before it is stored and shown.</summary>

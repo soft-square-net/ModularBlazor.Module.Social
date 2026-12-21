@@ -28,6 +28,11 @@ public sealed class SocialRoutes : ICarterModule
         Accounts.SelectFacebookPage.Map(accounts);
         Accounts.StartYouTube.Map(accounts);
         Accounts.CompleteYouTube.Map(accounts);
+        Accounts.StartX.Map(accounts);
+        Accounts.CompleteX.Map(accounts);
+        Accounts.StartInstagram.Map(accounts);
+        Accounts.CompleteInstagram.Map(accounts);
+        Accounts.SelectInstagramAccount.Map(accounts);
         Accounts.SetPosters.Map(accounts);
         Accounts.Disconnect.Map(accounts);
 

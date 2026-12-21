@@ -14,24 +14,29 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
 /// </summary>
 public sealed class FacebookOAuth(IHttpClientFactory clients, IOptions<SocialOptions> options, ILogger<FacebookOAuth> log) : IFacebookOAuth
 {
-    public string BuildAuthorizeUrl(string state, string codeChallenge)
+    public string BuildAuthorizeUrl(string state, string codeChallenge) => BuildAuthorizeUrl(state, codeChallenge, null, null);
+
+    /// <summary>The same dialog with other permissions and another redirect address (Instagram's login uses the same Meta app).</summary>
+    public string BuildAuthorizeUrl(string state, string codeChallenge, string? scopes, string? redirectUri)
     {
         var o = options.Value.Facebook;
         var query = new Dictionary<string, string>
         {
-            ["client_id"] = o.AppId, ["redirect_uri"] = o.RedirectUri, ["state"] = state, ["response_type"] = "code",
-            ["scope"] = o.Scopes, ["code_challenge"] = codeChallenge, ["code_challenge_method"] = "S256"
+            ["client_id"] = o.AppId, ["redirect_uri"] = redirectUri ?? o.RedirectUri, ["state"] = state, ["response_type"] = "code",
+            ["scope"] = scopes ?? o.Scopes, ["code_challenge"] = codeChallenge, ["code_challenge_method"] = "S256"
         };
         return $"{o.DialogBaseUrl.TrimEnd('/')}/{o.ApiVersion.Trim('/')}/dialog/oauth?" +
                string.Join('&', query.Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value)}"));
     }
 
-    public async Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
+    public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => ExchangeCodeAsync(code, codeVerifier, null, ct);
+
+    public async Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, string? redirectUri, CancellationToken ct)
     {
         var o = options.Value.Facebook;
         var short1 = await PostAsync("oauth/access_token", new Dictionary<string, string>
         {
-            ["client_id"] = o.AppId, ["client_secret"] = o.AppSecret, ["redirect_uri"] = o.RedirectUri, ["code"] = code, ["code_verifier"] = codeVerifier
+            ["client_id"] = o.AppId, ["client_secret"] = o.AppSecret, ["redirect_uri"] = redirectUri ?? o.RedirectUri, ["code"] = code, ["code_verifier"] = codeVerifier
         }, ct, code, codeVerifier);
         if (!short1.Ok) return NetworkOutcome<string>.Fail(short1.Error!.Kind, short1.Error.Message, short1.Error.RetryAfter);
         var shortToken = NetworkHttp.String(short1.Value!.RootElement, "access_token");

@@ -23,6 +23,8 @@ public sealed class SocialOptions
     public FacebookOptions Facebook { get; set; } = new();
     public YouTubeOptions YouTube { get; set; } = new();
     public StatsOptions Stats { get; set; } = new();
+    public XOptions X { get; set; } = new();
+    public InstagramOptions Instagram { get; set; } = new();
     public ApprovalOptions Approval { get; set; } = new();
     public UtmOptions Utm { get; set; } = new();
     public SchedulerOptions Scheduler { get; set; } = new();
@@ -55,6 +57,60 @@ public sealed class FacebookOptions
     public string PostMode { get; set; } = "link";
 
     public bool Configured => AppId.Length > 0 && AppSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+/// <summary>X (Twitter). The API is pay-per-use, so posting is <b>off until a monthly spend cap is set</b>.</summary>
+public sealed class XOptions
+{
+    /// <summary>The platform's X OAuth 2.0 client. Empty: X cannot be connected in this deployment.</summary>
+    public string ClientId { get; set; } = "";
+    /// <summary>The client secret (confidential client). Write-only: read by the code exchange and the refresh, never returned or logged.</summary>
+    public string ClientSecret { get; set; } = "";
+    public string RedirectUri { get; set; } = "";
+    public string AuthorizeUrl { get; set; } = "https://x.com/i/oauth2/authorize";
+    public string TokenUrl { get; set; } = "https://api.x.com/2/oauth2/token";
+    public string ApiBaseUrl { get; set; } = "https://api.x.com/2";
+    /// <summary><c>offline.access</c> gives the refresh token the module keeps. Unverified: check the scope names on X's pages.</summary>
+    public string Scopes { get; set; } = "tweet.read tweet.write users.read offline.access media.write";
+    /// <summary>
+    /// The most this tenant may spend on X in a calendar month, in US dollars. <b>0 (the default) means posting and reading are blocked</b>, not unlimited:
+    /// the cap is counted against the estimated costs below (the module's own estimate, not X's bill).
+    /// </summary>
+    public decimal MonthlySpendCapUsd { get; set; }
+    /// <summary>The estimated cost of one post, shown in the UI and counted against the cap. A placeholder: set it from X's current price list.</summary>
+    public decimal CostPerPostUsd { get; set; } = 0.01m;
+    /// <summary>The estimated cost of one read of a post's numbers (the poller counts it against the cap too).</summary>
+    public decimal CostPerReadUsd { get; set; } = 0.005m;
+    /// <summary>
+    /// Attach the story's lead image to the post as media. Off by default: the link in the post already shows the image as a card (from the page's Open Graph
+    /// tags), and a media upload is another paid call.
+    /// </summary>
+    public bool AttachImage { get; set; }
+    public int MaxImageMegabytes { get; set; } = 5;
+    public bool Configured => ClientId.Length > 0 && ClientSecret.Length > 0 && RedirectUri.Length > 0;
+    public long MonthlyCapMicro => (long)(MonthlySpendCapUsd * 1_000_000m);
+    public long PostCostMicro => (long)(CostPerPostUsd * 1_000_000m);
+    public long ReadCostMicro => (long)(CostPerReadUsd * 1_000_000m);
+}
+
+/// <summary>Instagram (professional accounts) through the Meta business login, with the same Meta app as Facebook.</summary>
+public sealed class InstagramOptions
+{
+    /// <summary>The page of the Blazor client (<c>https://host/social/oauth/instagram</c>) that hands the code to the API; listed in the Meta app.</summary>
+    public string RedirectUri { get; set; } = "";
+    /// <summary>Unverified: the permissions Instagram publishing and reading asked through Facebook Login; each needs App Review.</summary>
+    public string Scopes { get; set; } = "instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management";
+    /// <summary>
+    /// Whether Meta has approved the app's Instagram permissions (App Review) and the business verified. While <c>false</c> (the default) only people with a role on
+    /// the Meta app (admins, developers, testers) can connect and post, and the UI says so up front.
+    /// </summary>
+    public bool AppReviewed { get; set; }
+    /// <summary>Hosts the image may be at (it must be a public https address Meta can fetch); empty: the hosts of the site and the API.</summary>
+    public string ImageHosts { get; set; } = "";
+    /// <summary>The wait between two looks at the media container's status, and how many looks (about a minute in all by default).</summary>
+    public int StatusPollSeconds { get; set; } = 3;
+    public int StatusPollAttempts { get; set; } = 20;
+    public bool Configured(FacebookOptions facebook) => facebook.Configured && RedirectUri.Length > 0;
 }
 
 public sealed class YouTubeOptions
@@ -139,6 +195,8 @@ public sealed class StatsOptions
     public int YouTubeCommentsCost { get; set; } = 1;
     /// <summary>The most Graph calls the poller may make for Facebook in one day, for this tenant.</summary>
     public int FacebookDailyCalls { get; set; } = 2000;
+    /// <summary>Instagram reads go through the same Graph API; counted apart from Facebook's.</summary>
+    public int InstagramDailyCalls { get; set; } = 2000;
     /// <summary>YouTube's quota resets at midnight Pacific time; this shifts UTC to approximate it (-8 is Pacific standard time).</summary>
     public int QuotaDayOffsetHours { get; set; } = -8;
 }

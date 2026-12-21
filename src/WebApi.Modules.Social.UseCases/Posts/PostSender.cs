@@ -16,7 +16,8 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Posts;
 /// and the editor decides).
 /// </summary>
 public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount> accounts, IRepository<SocialPost> posts, AuditTrail audit,
-    IOptions<SocialOptions> options, TimeProvider clock, IRepository<PostVideo> videos, IIntegrationEvents events)
+    IOptions<SocialOptions> options, TimeProvider clock, IRepository<PostVideo> videos, IIntegrationEvents events, Accounts.AccountCredentials credentials,
+    Stats.UsageBudget budget)
 {
     public async Task<Result<PostDto>> SendAsync(SocialPost post, SocialAccount account, ISocialNetwork provider, CancellationToken ct, bool scheduled = false)
     {
@@ -37,7 +38,19 @@ public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount>
             upload = await BuildUploadAsync(post, account, video, ct);
         }
 
+        // X is pay-per-use: the estimated cost is taken from the tenant's monthly cap first (a cap of 0 blocks it), and given back if the call did not go through.
+        var charge = post.Network == SocialNetworkKeys.X ? options.Value.X.PostCostMicro : 0;
+        if (charge > 0 && !await budget.TryReserveAsync(post.Network, charge, ct))
+        {
+            await audit.RecordAsync(AuditActions.SpendCapBlocked, account.Id, post.Id, "X: the monthly spend cap is not set or is used up", ct);
+            return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Rejected,
+                "Posting to X is blocked: the monthly spend cap is not set or is used up (Social:X:MonthlySpendCapUsd). Raise it to post."), false, ct);
+        }
+
         var outcome = await provider.PublishAsync(new PublishRequest(token, account.ExternalId, post.Text, post.LinkUrl, post.ImageUrl, post.Culture, upload), ct);
+        await credentials.SaveRotatedAsync(account, ct); // X rotates its refresh token on every use, a failed call included
+        if (!outcome.Ok && charge > 0 && outcome.Error!.Kind is NetworkErrorKind.Unavailable or NetworkErrorKind.RateLimited or NetworkErrorKind.Token)
+            await budget.RefundAsync(post.Network, charge, ct);
         if (!outcome.Ok) return await FailAsync(post, account, outcome.Error!, scheduled, ct);
 
         var now = clock.GetUtcNow();

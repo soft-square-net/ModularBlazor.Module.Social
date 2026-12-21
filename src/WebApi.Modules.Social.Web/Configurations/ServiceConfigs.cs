@@ -42,6 +42,9 @@ public static class ServiceConfigs
         services.AddScoped<WorkflowApproversGuard>();
         services.AddScoped<UseCases.Scheduling.ScheduledPostRunner>();
         services.AddScoped<UseCases.Stats.MetricsRunner>();
+        services.AddScoped<UseCases.Accounts.CredentialRotation>();
+        services.AddScoped<UseCases.Accounts.AccountCredentials>();
+        services.AddScoped<UseCases.Accounts.InstagramAccounts>();
         services.AddScoped<UseCases.Stats.UsageBudget>();
         services.AddScoped<UseCases.Stats.CommentPurger>();
 

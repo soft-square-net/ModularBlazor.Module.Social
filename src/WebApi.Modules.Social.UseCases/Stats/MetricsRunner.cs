@@ -37,32 +37,51 @@ public static class MetricSchedule
     }
 }
 
-/// <summary>What a network may be asked today: calls or quota units per quota day, from the settings. Only YouTube and Facebook are limited here.</summary>
+/// <summary>
+/// What a network may be asked: calls or quota units per quota day (YouTube, Facebook, Instagram), or the estimated spend per calendar month in micro-dollars (X, whose
+/// cap is 0 = blocked by default). Telegram is not limited here.
+/// </summary>
 public sealed class UsageBudget(IRepository<ApiUsage> usage, IOptions<SocialOptions> options, TimeProvider clock)
 {
-    public int LimitOf(string network) => network switch
+    public long LimitOf(string network) => network switch
     {
         SocialNetworkKeys.YouTube => options.Value.Stats.YouTubeDailyUnits,
         SocialNetworkKeys.Facebook => options.Value.Stats.FacebookDailyCalls,
-        _ => int.MaxValue
+        SocialNetworkKeys.Instagram => options.Value.Stats.InstagramDailyCalls,
+        SocialNetworkKeys.X => options.Value.X.MonthlyCapMicro,
+        _ => long.MaxValue
     };
 
-    public string Today() => clock.GetUtcNow().AddHours(options.Value.Stats.QuotaDayOffsetHours).ToString("yyyy-MM-dd");
+    /// <summary>The period the limit counts in: a quota day, or a calendar month (UTC) for X.</summary>
+    public string Today() => Period(SocialNetworkKeys.YouTube);
 
-    public async Task<int> UsedAsync(string network, CancellationToken ct) =>
-        (await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, Today()), ct))?.Units ?? 0;
+    public string Period(string network)
+    {
+        var now = clock.GetUtcNow();
+        return network == SocialNetworkKeys.X ? now.ToString("yyyy-MM") : now.AddHours(options.Value.Stats.QuotaDayOffsetHours).ToString("yyyy-MM-dd");
+    }
 
-    /// <summary>Takes <paramref name="units"/> from today's budget; false (and nothing taken) when it would pass the limit.</summary>
-    public async Task<bool> TryReserveAsync(string network, int units, CancellationToken ct)
+    public async Task<long> UsedAsync(string network, CancellationToken ct) =>
+        (await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, Period(network)), ct))?.Units ?? 0;
+
+    /// <summary>Takes <paramref name="units"/> from the period's budget; false (and nothing taken) when it would pass the limit (a limit of 0 allows nothing).</summary>
+    public async Task<bool> TryReserveAsync(string network, long units, CancellationToken ct)
     {
         var limit = LimitOf(network);
-        if (limit == int.MaxValue) return true;
-        var day = Today();
-        var row = await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, day), ct);
+        if (limit == long.MaxValue) return true;
+        var period = Period(network);
+        var row = await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, period), ct);
         if ((row?.Units ?? 0) + units > limit) return false;
-        if (row is null) { row = ApiUsage.Start(network, day); row.Add(units); await usage.AddAsync(row, ct); }
+        if (row is null) { row = ApiUsage.Start(network, period); row.Add(units); await usage.AddAsync(row, ct); }
         else { row.Add(units); await usage.UpdateAsync(row, ct); }
         return true;
+    }
+
+    /// <summary>Gives back what a call that did not go through had reserved.</summary>
+    public async Task RefundAsync(string network, long units, CancellationToken ct)
+    {
+        if (LimitOf(network) == long.MaxValue) return;
+        if (await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, Period(network)), ct) is { } row) { row.Add(-units); await usage.UpdateAsync(row, ct); }
     }
 }
 
@@ -86,7 +105,7 @@ public sealed class CommentPurger(IRepository<SocialComment> comments, IReposito
 /// logged; comments are read only (nothing is ever sent back).
 /// </summary>
 public sealed class MetricsRunner(IRepository<SocialMetric> metrics, IRepository<SocialPost> posts, IRepository<SocialAccount> accounts, IRepository<SocialComment> comments,
-    SocialNetworks networks, SocialSecrets secrets, UsageBudget budget, AuditTrail audit, IIntegrationEvents events, IOptions<SocialOptions> options, TimeProvider clock,
+    SocialNetworks networks, SocialSecrets secrets, UsageBudget budget, AuditTrail audit, Accounts.AccountCredentials credentials, IIntegrationEvents events, IOptions<SocialOptions> options, TimeProvider clock,
     ILogger<MetricsRunner> log)
 {
     public async Task<int> RunDueAsync(string owner, CancellationToken ct)
@@ -146,10 +165,13 @@ public sealed class MetricsRunner(IRepository<SocialMetric> metrics, IRepository
             metric.Failed("The account is not connected.", now + MetricSchedule.Backoff(metric.FailedAttempts + 1, s)); await metrics.UpdateAsync(metric, ct); return false;
         }
 
-        var statsCost = post.Network == SocialNetworkKeys.YouTube ? s.YouTubeStatsCost : 1;
+        long statsCost = post.Network switch { SocialNetworkKeys.YouTube => s.YouTubeStatsCost, SocialNetworkKeys.X => options.Value.X.ReadCostMicro, _ => 1 };
         if (!await budget.TryReserveAsync(post.Network, statsCost, ct))
         {
-            metric.Defer($"Today's budget for {post.Network} is used up ({budget.LimitOf(post.Network)}).", now.AddHours(1)); await metrics.UpdateAsync(metric, ct); return false;
+            metric.Defer(post.Network == SocialNetworkKeys.X
+                ? "X reading is blocked: the monthly spend cap is not set (Social:X:MonthlySpendCapUsd) or is used up."
+                : $"Today's budget for {post.Network} is used up ({budget.LimitOf(post.Network)}).", now.AddHours(post.Network == SocialNetworkKeys.X ? 6 : 1));
+            await metrics.UpdateAsync(metric, ct); return false;
         }
 
         string token;
@@ -160,6 +182,7 @@ public sealed class MetricsRunner(IRepository<SocialMetric> metrics, IRepository
         }
 
         var stats = await provider.ReadStatsAsync(new StatsRequest(token, account.ExternalId, post.ExternalId), ct);
+        await credentials.SaveRotatedAsync(account, ct); // a network that rotates its credential (X) used the old one up
         if (!stats.Ok) { await FailAsync(metric, account, stats.Error!, now, ct); return false; }
 
         var s2 = stats.Value!;
@@ -180,7 +203,7 @@ public sealed class MetricsRunner(IRepository<SocialMetric> metrics, IRepository
         string? cursor = null;
         for (var page = 0; page < Math.Max(1, s.MaxCommentPagesPerRun); page++)
         {
-            var cost = post.Network == SocialNetworkKeys.YouTube ? s.YouTubeCommentsCost : 1;
+            long cost = post.Network == SocialNetworkKeys.YouTube ? s.YouTubeCommentsCost : 1;
             if (!await budget.TryReserveAsync(post.Network, cost, ct)) return;
             var batch = await provider.ReadCommentsAsync(new CommentsRequest(token, account.ExternalId, post.ExternalId!, cursor, Math.Clamp(s.CommentPageSize, 1, 100)), ct);
             if (!batch.Ok)

@@ -6,6 +6,8 @@ public static class AuditActions
     public const string AccountConnected = "account.connected";
     public const string AccountDisconnected = "account.disconnected";
     public const string AccountPostersChanged = "account.posters-changed";
+    public const string AccountTokenRotated = "account.token-rotated";
+    public const string SpendCapBlocked = "post.spend-cap-blocked";
     public const string AccountNeedsReconnect = "account.needs-reconnect";
     public const string SettingsChanged = "settings.changed";
     public const string RuleCreated = "rule.created";

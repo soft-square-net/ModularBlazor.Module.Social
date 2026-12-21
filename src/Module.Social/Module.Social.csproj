@@ -26,6 +26,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\WebApi.Modules.Social.Core\Text\TeaserText.cs" Link="Counting\TeaserText.cs" />
+    <Compile Include="..\WebApi.Modules.Social.Core\Text\XTextCounter.cs" Link="Counting\XTextCounter.cs" />
   </ItemGroup>
 
   <!-- The translations ship inside the module, under the names the host's localizer looks for. -->

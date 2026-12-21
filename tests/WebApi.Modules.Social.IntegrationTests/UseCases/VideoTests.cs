@@ -294,7 +294,7 @@ public class VideoTests : IDisposable
         Assert.False(embed.Embeddable);
         Assert.Equal("private-until-audit", embed.Reason);
         Assert.Contains(await _h.Context.Audit.ToListAsync(), a => a.Action == "video.private-until-audit" && a.AccountId == account.Id);
-        var readiness = await new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps).Handle(new GetReadinessQuery(), default);
+        var readiness = await new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps, _h.Budget).Handle(new GetReadinessQuery(), default);
         Assert.True(readiness.Value.YouTubeAvailable);
         Assert.False(readiness.Value.YouTubeApiAudited); // the UI says so before anyone uploads
     }

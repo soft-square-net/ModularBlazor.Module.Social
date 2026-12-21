@@ -211,6 +211,141 @@
         }
       }
     },
+    "/api/social/accounts/x/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the X sign-in (state and PKCE kept on the server).",
+        "operationId": "Social_StartX",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/x/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the X sign-in: connects the account.",
+        "operationId": "Social_CompleteX",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteXRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Meta sign-in for Instagram (state and PKCE kept on the server).",
+        "operationId": "Social_StartInstagram",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Instagram sign-in: connects the account, or lists the accounts to choose from.",
+        "operationId": "Social_CompleteInstagram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInstagramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen Instagram account.",
+        "operationId": "Social_SelectInstagramAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectInstagramAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/accounts/{id}/posters": {
       "put": {
         "tags": [
@@ -1278,6 +1413,36 @@
           }
         }
       },
+      "CompleteInstagramRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteXRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
       "CompleteYouTubeRequest": {
         "required": [
           "code",
@@ -1422,6 +1587,73 @@
           }
         }
       },
+      "InstagramAccountDto": {
+        "required": [
+          "id",
+          "username",
+          "pageName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "pageName": {
+            "type": "string"
+          }
+        }
+      },
+      "InstagramCompleteDto": {
+        "required": [
+          "state",
+          "account",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstagramAccountDto"
+            }
+          }
+        }
+      },
+      "InstagramStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "appReviewed"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "appReviewed": {
+            "type": "boolean"
+          }
+        }
+      },
       "LegalEntityDto": {
         "required": [
           "isComplete",
@@ -1534,6 +1766,13 @@
           "overhead": {
             "type": "integer",
             "format": "int32"
+          },
+          "estimatedCostUsd": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -1971,6 +2210,33 @@
           "youTubeApiAudited": {
             "type": "boolean",
             "default": false
+          },
+          "xAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "xCostPerPostUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "xMonthlyCapUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "xSpentUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "instagramAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "instagramAppReviewed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2143,6 +2409,21 @@
             "type": "string"
           },
           "pageId": {
+            "type": "string"
+          }
+        }
+      },
+      "SelectInstagramAccountRequest": {
+        "required": [
+          "state",
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "accountId": {
             "type": "string"
           }
         }
@@ -2645,6 +2926,21 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "XStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
           }
         }
       },

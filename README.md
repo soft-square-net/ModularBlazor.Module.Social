@@ -71,6 +71,8 @@ The module's id, route prefix and database schema are `social`.
 | `POST /stats/posts/{postId}/refresh` | `social.publish` | read the post again at the poller's next pass (budget and backoff still apply) |
 | `GET /stats/posts/{postId}/comments?page=&pageSize=` | `social.comments.read` | one page of the stored comments, newest first (read only) |
 | `DELETE /stats/posts/{postId}/comments` | comments.read or publish | delete the stored comments of a post (the numbers stay) |
+| `POST /accounts/x/start` / `.../complete` | `social.accounts.manage` | the X OAuth 2.0 flow (state + PKCE; the refresh token is what is stored) |
+| `POST /accounts/instagram/start` / `.../complete` / `.../select` | `social.accounts.manage` | the Meta business login for Instagram; `select` picks one when several accounts are linked |
 | `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
 | `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
@@ -286,6 +288,37 @@ bookkeeping). A count a network does not give is `null` and the UI says "not giv
 - **Pages.** *Numbers and comments* (`/social/stats/{storyId}`, also from the Posts page): story totals, a table per post, and a comments list.
   The settings default (`DefaultSettings`) carries `Social:Stats:*` (no key or secret anywhere).
 
+## X and Instagram (S6)
+
+Both are `ISocialNetwork` providers behind fake-able ports (`IXClient`/`IXOAuth`, `IInstagramClient`/`IInstagramOAuth`), so everything from S1 to S5 applies unchanged:
+the signer and mailbox gate on Connect, idempotent posting (one post per story version, network and account), approval, scheduling, rules, UTM links, the S5 numbers and
+comments. Tokens only in the vault, never returned or logged (the tests check messages and logs).
+
+**X**
+- **Sign-in:** OAuth 2.0 authorization code with PKCE, a confidential client (`Social:X:ClientId`/`ClientSecret`/`RedirectUri`, placeholders in the manifest), page `/social/oauth/x`.
+  The stored credential is the **refresh token**. **X rotates it on every use and the old one dies**, so `CredentialRotation` carries the new one out of the client and
+  `AccountCredentials` saves it (new vault item, the old one deleted, audited `account.token-rotated` without any token) after every call, **a failed one included**; connecting does
+  the same. Two replicas using one account at the same moment can still lose a race (see below).
+- **Post:** the teaser text and, on a line of its own, the story's link. Optional image (`Social:X:AttachImage`, default off: the link already shows the image as a card; it is read through the
+  allowed-hosts source, up to `MaxImageMegabytes`). Delete and the numbers (impressions, likes, reposts + quotes, replies) are supported; replies are not read (a paid search).
+- **Counting, in one place** (`XTextCounter`; **unverified**): 280 weighted units; U+0000–U+10FF (so Arabic), U+2000–U+200D, U+2010–U+201F and U+2032–U+2037 weigh 1, everything else (emoji, CJK) 2;
+  a URL weighs 23; the link line adds 1 + 23. The post page, the limits and the provider all use it.
+- **Pay per use, off by default:** `Social:X:MonthlySpendCapUsd` is **0 = posting and reading blocked**, not unlimited (the post is saved as failed with the reason, audited `post.spend-cap-blocked`).
+  `CostPerPostUsd` (0.01) and `CostPerReadUsd` (0.005) are the module's **estimates** (placeholders: set them from X's price list); each post and each poller read is counted per calendar month
+  (UTC) in `api_usage` as micro-dollars, a post that did not reach X (network down, rate limit, refused token) gives its reservation back, and the poller defers (not fails) a read the cap does not allow.
+  The Accounts page and the Post-now page show the estimated cost per post, the spent estimate and the cap, and say when the cap is 0. It is **not X's bill**.
+
+**Instagram**
+- **Sign-in:** the Meta business login with the same Meta app as Facebook (`Social:Facebook:*`) and its own redirect page `/social/oauth/instagram` (`Social:Instagram:RedirectUri`); it lists the Instagram
+  professional accounts linked to the user's Pages and connects the one (or the chosen one). The stored credential is the linked **Page's token**, the target the Instagram account's id.
+- **Post:** an image post: caption = teaser + link (a caption link is not clickable but is shown; up to 2,200 characters). The image must be a **public https address on an allowed host**
+  (`Social:Instagram:ImageHosts`, else the site's and API's hosts): Meta fetches it itself. A story without an image fails with that reason. Two steps with status polling: create the media container, look at
+  `status_code` every `StatusPollSeconds` up to `StatusPollAttempts` times (FINISHED → publish; ERROR/EXPIRED → rejected; still running → a retryable wait), then publish and read the permalink.
+  Reels are not done. Instagram has no delete through the API: Delete says so.
+- **Numbers and comments** through the S5 methods: likes and comment count, comments with the handle Instagram gives; views and shares stay unknown.
+- **Meta App Review limit, shown like the YouTube audit one:** `Social:Instagram:AppReviewed` (default `false`; set it only after Meta approves). While false, the Accounts page says up front that only people
+  with a role on the Meta app can connect and post, and `POST /accounts/instagram/start` returns the flag.
+
 ## What is stubbed and untested
 
 - **Never run against real Telegram or Facebook.** Request shapes, error-code mapping, limits (Telegram 1024/4096, Facebook 63206) and the Graph version (`v23.0`) are from documentation knowledge and are unverified. Whether Facebook's server-side flow accepts the PKCE parameters is unverified.
@@ -336,6 +369,15 @@ bookkeeping). A count a network does not give is `null` and the UI says "not giv
   stays here until its retention ends.
 - The poller loops over tenants at every pass (no per-tenant timers); a crash between the lease and the result leaves the row to the lease's expiry.
   Counts shown are what the network said at the read, not live. No chart or history of the numbers over time: only the latest row is kept.
+- **S6 is tested with fakes only** (no call to X or Meta). Unverified, all from documentation: X's endpoints (`/2/tweets`, `/2/users/me`, `/2/media/upload`, `/2/oauth2/token`), the scope names
+  (`offline.access`, `media.write`), that the refresh token is single use and rotates, the weighted counting rules, the price (the defaults are placeholders) and what X bills on a failed call, the 402 and
+  429 answers; Instagram's `/media`, `/media_publish`, `status_code` values, `permalink`, `me/accounts?fields=instagram_business_account`, the permissions each needs (and that each needs App Review and
+  business verification), the 2,200-character caption, the JPEG-only image rule and its size/ratio limits, the daily publishing limit (not enforced here), and `from`/`username` in comments.
+- **X token rotation race:** two replicas (or a post and the poller) using the same account at the same instant can both spend the same refresh token; one loses and the account then shows "needs reconnect".
+  There is no per-account lock yet. A crash between X's answer and the save loses the new token the same way.
+- The X spend is the module's estimate, counted when a call is made; X's real bill, free tiers or changed prices are not read. The cap is per tenant per calendar month, not per account.
+- Instagram needs an image: rules and drafts for stories without one are made and then fail at send. Carousels, Reels, stories, tagging and alt text are not done. X polls, threads, quote posts and video are not done.
+- The Accounts and Post-now pages' new sections and the two callback pages compile and their texts are checked, but were never opened in a browser.
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 
 ## Building
