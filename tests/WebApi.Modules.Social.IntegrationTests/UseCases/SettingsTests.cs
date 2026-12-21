@@ -71,6 +71,41 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Without_a_signer_facebook_is_blocked_but_a_telegram_channel_still_connects()
+    {
+        await _h.SetMailboxAsync();
+        _h.Legal.HasSigner = false;
+
+        var facebook = await _h.StartFacebook().Handle(new StartFacebookCommand(), default);
+        Assert.Equal(ResultStatus.Conflict, facebook.Status);
+        Assert.Contains("Signer", facebook.Errors.Single());
+
+        var viaConnector = await _h.Connector.ConnectAsync("facebook", "PAGE-TOKEN", "page-1", default);
+        Assert.Equal(ResultStatus.Conflict, viaConnector.Status);
+        Assert.Equal(0, _h.Facebook.Connects);
+
+        Assert.True((await _h.Connector.ConnectAsync("telegram", "TG-TOKEN", "@newsroom", default)).IsSuccess);
+
+        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps);
+        var readiness = (await handler.Handle(new GetReadinessQuery(), default)).Value;
+        Assert.True(readiness.CanConnect);
+        Assert.False(readiness.CanConnectFacebook);
+        Assert.Contains("Signer", readiness.LegalEntity.MissingForPlatformApps);
+        Assert.Null(readiness.LegalEntity.Signer);
+
+        _h.Legal.HasSigner = true;
+        Assert.True((await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task The_settings_answer_carries_the_signer_read_only()
+    {
+        var signer = (await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalEntity.Signer!;
+        Assert.Equal("D. Head", signer.DisplayName);
+        Assert.Equal("Development", signer.UnitNameEn);
+    }
+
+    [Fact]
     public async Task Readiness_says_whether_the_mailbox_is_set()
     {
         var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps);

@@ -16,6 +16,7 @@ public static class MissingFields
         "PrivacyPolicyUrl" => "Privacy policy address",
         "TermsUrl" => "Terms address",
         "DataDeletionUrl" => "Data deletion address",
+        "Signer" => "Signer of the platform apps",
         "Organization" => "The organization's legal entity (Organization could not be read)",
         _ => key
     };
@@ -23,6 +24,6 @@ public static class MissingFields
     public static IReadOnlyList<string> All { get; } =
     [
         "LegalName", "DisplayName", "RegistrationNumber", "CountryCode", "Address", "Domains", "ResponsiblePerson", "ContactEmail",
-        "PrivacyPolicyUrl", "TermsUrl", "DataDeletionUrl", "Organization"
+        "PrivacyPolicyUrl", "TermsUrl", "DataDeletionUrl", "Signer", "Organization"
     ];
 }

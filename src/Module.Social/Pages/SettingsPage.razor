@@ -67,10 +67,28 @@
         <dt>@L["Primary domain"]</dt>
         <dd class="social-link">@(_settings.PrimaryDomain ?? "—")</dd>
       </dl>
-      @if (_settings.LegalEntity.MissingFields.Count > 0)
+      <dl>
+        <dt>@L["Signer of the platform apps"]</dt>
+        <dd>
+          @if (_settings.LegalEntity.Signer is { } signer)
+          {
+            <bdi>@signer.DisplayName</bdi>
+            <span class="social-muted">
+              — <bdi>@(Arabic ? signer.PositionTitleAr ?? signer.PositionTitleEn : signer.PositionTitleEn ?? signer.PositionTitleAr)</bdi>,
+              <bdi>@(Arabic ? signer.UnitNameAr : signer.UnitNameEn)</bdi> (@RuleText(signer.UnitRule))
+            </span>
+          }
+          else
+          {
+            <span class="social-error">@L["None: the organization's Development unit has no head yet."]</span>
+          }
+        </dd>
+      </dl>
+      <p class="mud-typography mud-typography-caption social-muted">@L["The signer is the head of the owning organization's Development unit. It comes from Organization and cannot be changed here."]</p>
+      @if (_settings.LegalEntity.MissingForPlatformApps.Count > 0)
       {
         <p class="mud-typography mud-typography-body2 social-alert">
-          @L["Missing:"] @string.Join(L[", "], _settings.LegalEntity.MissingFields.Select(f => L[Model.MissingFields.Text(f)].Value))
+          @L["Missing:"] @string.Join(L[", "], _settings.LegalEntity.MissingForPlatformApps.Select(f => L[Model.MissingFields.Text(f)].Value))
         </p>
       }
     </section>
@@ -80,6 +98,16 @@
 @code {
   private SettingsDto? _settings;
   private string _mailbox = "";
+
+  private bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+
+  private string RuleText(string rule) => rule switch
+  {
+    "chosen" => L["chosen in Organization"],
+    "category" => L["the unit marked as Development"],
+    "name" => L["the unit named Development"],
+    _ => rule
+  };
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {

@@ -26,7 +26,7 @@ public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions
         var o = options.Value;
         return new ReadinessDto(LegalEntityDto.From(status), status.IsComplete,
             networks.Get(SocialNetworkKeys.Telegram) is not null, networks.Get(SocialNetworkKeys.Facebook) is not null && o.Facebook.Configured,
-            string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl, await apps.MailboxSetAsync(ct));
+            string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl, await apps.MailboxSetAsync(ct), status.PlatformAppsComplete);
     }
 }
 

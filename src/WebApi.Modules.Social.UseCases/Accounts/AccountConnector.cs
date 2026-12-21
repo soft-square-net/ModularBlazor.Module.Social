@@ -13,18 +13,20 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
     IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal)
 {
     /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
-    public async Task<Result> CheckReadyAsync(CancellationToken ct)
+    public async Task<Result> CheckReadyAsync(bool platformApps, CancellationToken ct)
     {
         var status = await legal.GetStatusAsync(ct);
-        return status.IsComplete
+        // A platform app (Facebook) also needs the signer of its developer terms; a Telegram channel does not.
+        var missing = platformApps ? status.MissingForPlatformApps : status.MissingFields;
+        return missing.Count == 0
             ? Result.Success()
-            : Result.Conflict($"The organisation's legal data is not complete (missing: {string.Join(", ", status.MissingFields)}). Fill it in before connecting an account.");
+            : Result.Conflict($"The organisation's legal data is not complete (missing: {string.Join(", ", missing)}). Fill it in before connecting an account.");
     }
 
     public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
-        var ready = await CheckReadyAsync(ct);
+        var ready = await CheckReadyAsync(network == SocialNetworkKeys.Facebook, ct);
         if (!ready.IsSuccess) return ready.As<AccountDto>();
 
         var provider = networks.Get(network);

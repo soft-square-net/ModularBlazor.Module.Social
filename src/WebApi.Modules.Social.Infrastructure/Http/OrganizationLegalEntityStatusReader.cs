@@ -30,7 +30,7 @@ public sealed class OrganizationLegalEntityStatusReader(SocialGateway gateway, I
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             log.LogWarning("The legal entity could not be read from Organization: {Error}", e.GetType().Name);
-            return new LegalEntityStatus(false, [Unavailable]);
+            return new LegalEntityStatus(false, [Unavailable], PlatformAppsMissing: [Unavailable]);
         }
     }
 
@@ -38,7 +38,10 @@ public sealed class OrganizationLegalEntityStatusReader(SocialGateway gateway, I
     public static LegalEntityStatus Map(soft.square.net.Organization.Contracts.LegalEntityDto? entity)
     {
         var missing = LegalEntityCompleteness.Missing(entity, requirePageUrls: false);
+        // The signer is required for the platform apps (Facebook), not for a plain tenant.
+        var platformMissing = LegalEntityCompleteness.MissingForPlatformApps(entity, requirePageUrls: false);
+        var signer = entity?.Signer is { } g ? new SignerInfo(g.DisplayName, g.PositionTitleEn, g.PositionTitleAr, g.UnitNameEn, g.UnitNameAr, g.UnitRule) : null;
         return new LegalEntityStatus(missing.Count == 0, missing, entity?.LegalNameAr, entity?.LegalNameEn, entity?.ContactEmail,
-            entity?.PrivacyPolicyUrl, entity?.TermsUrl, entity?.DataDeletionUrl, entity?.PrimaryDomain);
+            entity?.PrivacyPolicyUrl, entity?.TermsUrl, entity?.DataDeletionUrl, entity?.PrimaryDomain, signer, platformMissing);
     }
 }

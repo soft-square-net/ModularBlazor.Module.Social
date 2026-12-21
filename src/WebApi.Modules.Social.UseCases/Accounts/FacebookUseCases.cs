@@ -16,7 +16,7 @@ public sealed class StartFacebookHandler(IFacebookOAuth oauth, SocialSecrets sec
     {
         if (access.UserId is not { Length: > 0 } me) return Result<FacebookStartDto>.Unauthorized("Sign in first.");
         if (!options.Value.Facebook.Configured) return Result<FacebookStartDto>.Conflict("Facebook is not set up on this platform (the app id, secret and redirect address).");
-        var ready = await connector.CheckReadyAsync(ct);
+        var ready = await connector.CheckReadyAsync(platformApps: true, ct);
         if (!ready.IsSuccess) return ready.As<FacebookStartDto>();
         var appsReady = await apps.CheckReadyAsync(ct);
         if (!appsReady.IsSuccess) return appsReady.As<FacebookStartDto>();

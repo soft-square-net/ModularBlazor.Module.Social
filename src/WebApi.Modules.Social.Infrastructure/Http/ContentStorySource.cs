@@ -122,8 +122,10 @@ public sealed class StubLegalEntityStatusReader(IOptions<SocialOptions> options)
     public static readonly string[] RequiredFields =
         ["LegalName", "DisplayName", "RegistrationNumber", "CountryCode", "Address", "Domains", "ResponsiblePerson", "ContactEmail"];
 
+    private static readonly SignerInfo StubSigner = new("Stub Signer", "Head of Development", "رئيس التطوير", "Development", "التطوير", "category");
+
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
         Task.FromResult(options.Value.LegalEntity.StubComplete
-            ? new LegalEntityStatus(true, [], PrimaryDomain: Uri.TryCreate(options.Value.SiteBaseUrl, UriKind.Absolute, out var site) ? site.Host : null)
-            : new LegalEntityStatus(false, RequiredFields));
+            ? new LegalEntityStatus(true, [], PrimaryDomain: Uri.TryCreate(options.Value.SiteBaseUrl, UriKind.Absolute, out var site) ? site.Host : null, Signer: StubSigner)
+            : new LegalEntityStatus(false, RequiredFields, PlatformAppsMissing: [.. RequiredFields, "Signer"]));
 }

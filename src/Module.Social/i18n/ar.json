@@ -113,5 +113,12 @@
   "Missing:": "الناقص:",
   "Facebook sign-in is off until the platform apps' contact mailbox is set under Settings.": "تسجيل الدخول عبر فيسبوك متوقف حتى يُضبط صندوق بريد التواصل لتطبيقات المنصة في صفحة الإعدادات.",
   "Display name": "الاسم المعروض",
-  "The organization's legal entity (Organization could not be read)": "الكيان القانوني للمؤسسة (تعذّرت قراءته من قسم المؤسسة)"
+  "The organization's legal entity (Organization could not be read)": "الكيان القانوني للمؤسسة (تعذّرت قراءته من قسم المؤسسة)",
+  "Signer of the platform apps": "موقّع تطبيقات المنصة",
+  "None: the organization's Development unit has no head yet.": "لا أحد: وحدة التطوير في المؤسسة بلا رئيس بعد.",
+  "The signer is the head of the owning organization's Development unit. It comes from Organization and cannot be changed here.": "الموقّع هو رئيس وحدة التطوير في المؤسسة المالكة. يأتي من قسم المؤسسة ولا يمكن تغييره هنا.",
+  "chosen in Organization": "محدّدة في قسم المؤسسة",
+  "the unit marked as Development": "الوحدة المصنّفة تطويراً",
+  "the unit named Development": "الوحدة المسمّاة التطوير",
+  "Facebook needs more from the organisation's legal data. Missing:": "يحتاج فيسبوك إلى مزيد من البيانات القانونية للمؤسسة. الناقص:"
 }

@@ -29,6 +29,15 @@
     </p>
   }
 
+  @if (_readiness is { CanConnect: true, CanConnectFacebook: false })
+  {
+    <p class="mud-typography mud-typography-body2 social-alert" role="status">
+      @L["Facebook needs more from the organisation's legal data. Missing:"]
+      @string.Join(L[", "], _readiness.LegalEntity.MissingForPlatformApps.Select(f => L[Model.MissingFields.Text(f)].Value))
+      @L["Fill it in under Organization, then come back."]
+    </p>
+  }
+
   @if (_readiness is { CanConnect: false })
   {
     <p class="mud-typography mud-typography-body2 social-alert" role="status">
@@ -79,7 +88,7 @@
       }
       <div class="social-actions">
         <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectFacebookAsync"
-                disabled="@(Busy || !_canConnect || !_facebookAvailable || _readiness?.ContactMailboxSet != true)">@L["Connect Facebook"]</button>
+                disabled="@(Busy || !_canConnect || _readiness?.CanConnectFacebook != true || !_facebookAvailable || _readiness?.ContactMailboxSet != true)">@L["Connect Facebook"]</button>
       </div>
     </section>
   }

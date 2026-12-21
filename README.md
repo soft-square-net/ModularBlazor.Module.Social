@@ -91,9 +91,13 @@ development without Organization).
 (`..\..\..\Module.Organization\.claude\worktrees\legal-entity-7c3c04\src\Organization.Contracts`). Replace it with the
 `soft.square.net.Organization.Contracts` package when it is out; CI of this repo cannot build until then.
 
-**Contract gap:** the signer of the platform apps (the head of the owning organization's Development unit) is not in
-`LegalEntityDto`. It has `ResponsibleUnitId`/`ResponsiblePerson` (one unit's head), which names the legal entity's
-responsible person, not a second, Development-unit signer; that needs a unit-by-kind lookup in `IUnitDirectory`.
+**The signer.** `LegalEntityDto.Signer` (the head of the owning organization's Development unit, found by Organization: the
+unit chosen in `SignerUnitId`, else the one marked development, else the one named Development) is mapped into
+`LegalEntityStatus.Signer` (name, position title in both languages, unit name in both languages, rule). It is read from
+Organization, never typed in Social. Gates: a Telegram channel needs `MissingFields` empty; **Facebook** (Connect, the OAuth
+start and the final connect) needs `LegalEntityCompleteness.MissingForPlatformApps` empty, which adds the key `Signer` when there
+is none. `ReadinessDto.CanConnectFacebook` and `LegalEntityDto.MissingForPlatformApps` tell the Accounts page which. The
+Settings page shows the signer read-only under "The owning organization", with a note that it comes from Organization.
 
 ## Platform apps settings
 

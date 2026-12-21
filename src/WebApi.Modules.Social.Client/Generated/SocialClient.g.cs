@@ -1634,6 +1634,16 @@ namespace soft.square.net.WebApi.Modules.Social.Client
         [System.Text.Json.Serialization.JsonPropertyName("primaryDomain")]
         public string? PrimaryDomain { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("platformAppsComplete")]
+        public bool PlatformAppsComplete { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("missingForPlatformApps")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<string> MissingForPlatformApps { get; set; } = new System.Collections.Generic.List<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("signer")]
+        public SignerDto? Signer { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1843,6 +1853,9 @@ namespace soft.square.net.WebApi.Modules.Social.Client
         [System.Text.Json.Serialization.JsonPropertyName("contactMailboxSet")]
         public bool ContactMailboxSet { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("canConnectFacebook")]
+        public bool CanConnectFacebook { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1918,6 +1931,43 @@ namespace soft.square.net.WebApi.Modules.Social.Client
         [System.Text.Json.Serialization.JsonPropertyName("legalEntity")]
         [System.ComponentModel.DataAnnotations.Required]
         public LegalEntityDto LegalEntity { get; set; } = new LegalEntityDto();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class SignerDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("displayName")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string DisplayName { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("positionTitleEn")]
+        public string? PositionTitleEn { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("positionTitleAr")]
+        public string? PositionTitleAr { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unitNameEn")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string UnitNameEn { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unitNameAr")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string UnitNameAr { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unitRule")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string UnitRule { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

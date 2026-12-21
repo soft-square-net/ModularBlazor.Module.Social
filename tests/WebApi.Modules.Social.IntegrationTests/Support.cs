@@ -69,8 +69,11 @@ public sealed class FakeStories : IPublishedStorySource
 public sealed class FakeLegal : ILegalEntityStatusReader
 {
     public bool Complete { get; set; } = true;
+    public bool HasSigner { get; set; } = true;
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
-        Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"], PrimaryDomain: "news.example"));
+        Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"], PrimaryDomain: "news.example",
+            Signer: HasSigner ? new SignerInfo("D. Head", "Head of Development", "رئيس التطوير", "Development", "التطوير", "category") : null,
+            PlatformAppsMissing: Complete && HasSigner ? [] : [.. (Complete ? [] : new[] { "LegalName", "TaxId" }), .. (HasSigner ? [] : new[] { "Signer" })]));
 }
 
 public sealed class FakeFacebookOAuth : IFacebookOAuth

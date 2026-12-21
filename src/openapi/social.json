@@ -615,7 +615,10 @@
           "privacyPolicyUrl",
           "termsUrl",
           "dataDeletionUrl",
-          "primaryDomain"
+          "primaryDomain",
+          "platformAppsComplete",
+          "missingForPlatformApps",
+          "signer"
         ],
         "type": "object",
         "properties": {
@@ -668,6 +671,25 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "platformAppsComplete": {
+            "type": "boolean"
+          },
+          "missingForPlatformApps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SignerDto"
+              }
             ]
           }
         }
@@ -878,7 +900,8 @@
           "telegramAvailable",
           "facebookAvailable",
           "siteBaseUrl",
-          "contactMailboxSet"
+          "contactMailboxSet",
+          "canConnectFacebook"
         ],
         "type": "object",
         "properties": {
@@ -901,6 +924,9 @@
             ]
           },
           "contactMailboxSet": {
+            "type": "boolean"
+          },
+          "canConnectFacebook": {
             "type": "boolean"
           }
         }
@@ -975,6 +1001,43 @@
           },
           "legalEntity": {
             "$ref": "#/components/schemas/LegalEntityDto"
+          }
+        }
+      },
+      "SignerDto": {
+        "required": [
+          "displayName",
+          "positionTitleEn",
+          "positionTitleAr",
+          "unitNameEn",
+          "unitNameAr",
+          "unitRule"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "positionTitleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "positionTitleAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitNameEn": {
+            "type": "string"
+          },
+          "unitNameAr": {
+            "type": "string"
+          },
+          "unitRule": {
+            "type": "string"
           }
         }
       },

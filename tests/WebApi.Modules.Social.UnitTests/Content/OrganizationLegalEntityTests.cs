@@ -19,8 +19,28 @@ public class OrganizationLegalEntityTests
         LegalNameAr = "شركة", DisplayNameEn = "News", RegistrationNumber = "123", CountryCode = "EG", Address = "Cairo",
         Domains = [new("other.example", false), new("news.example", true)],
         ResponsiblePerson = new ResponsiblePersonDto(Guid.NewGuid(), "A. Head", null, false), ContactEmail = "press@news.example",
-        Version = 3
+        Version = 3,
+        Signer = new soft.square.net.Organization.Contracts.SignerDto(Guid.NewGuid(), "D. Head", "head", "Head of Development", "رئيس التطوير", Guid.NewGuid(), "Development", "التطوير", SignerUnitRules.Category)
     };
+
+    [Fact]
+    public void The_signer_is_mapped_and_the_platform_apps_need_it_but_a_plain_tenant_does_not()
+    {
+        var withSigner = OrganizationLegalEntityStatusReader.Map(Complete());
+        Assert.Equal("D. Head", withSigner.Signer!.DisplayName);
+        Assert.Equal("Head of Development", withSigner.Signer.PositionTitleEn);
+        Assert.Equal("رئيس التطوير", withSigner.Signer.PositionTitleAr);
+        Assert.Equal("Development", withSigner.Signer.UnitNameEn);
+        Assert.Equal("category", withSigner.Signer.UnitRule);
+        Assert.True(withSigner.IsComplete);
+        Assert.True(withSigner.PlatformAppsComplete);
+
+        var noSigner = OrganizationLegalEntityStatusReader.Map(Complete() with { Signer = null });
+        Assert.True(noSigner.IsComplete);                       // a plain tenant is fine without one
+        Assert.False(noSigner.PlatformAppsComplete);            // the platform apps are not
+        Assert.Equal([LegalEntityFields.Signer], noSigner.MissingForPlatformApps);
+        Assert.Null(noSigner.Signer);
+    }
 
     [Fact]
     public void A_complete_record_opens_the_gate_and_carries_the_primary_domain_and_mailbox()
@@ -91,6 +111,7 @@ public class OrganizationLegalEntityTests
         var (broken, _) = Reader(StubHandler.Json(HttpStatusCode.InternalServerError, "oops"));
         var failed = await broken.GetStatusAsync(default);
         Assert.False(failed.IsComplete);
+        Assert.False(failed.PlatformAppsComplete);
         Assert.Equal([OrganizationLegalEntityStatusReader.Unavailable], failed.MissingFields);
 
         var down = Reader(new StubHandler(_ => throw new HttpRequestException("down"))).Reader;

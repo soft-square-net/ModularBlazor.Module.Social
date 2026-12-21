@@ -35,14 +35,20 @@ public sealed record TeaserDto(string StoryId, string Culture, IReadOnlyList<str
     string? ImageUrl, string Revision, IReadOnlyList<NetworkLimit> Limits);
 
 public sealed record LegalEntityDto(bool IsComplete, IReadOnlyList<string> MissingFields, string? LegalNameAr, string? LegalNameEn,
-    string? ContactMailbox, string? PrivacyPolicyUrl, string? TermsUrl, string? DataDeletionUrl, string? PrimaryDomain)
+    string? ContactMailbox, string? PrivacyPolicyUrl, string? TermsUrl, string? DataDeletionUrl, string? PrimaryDomain,
+    bool PlatformAppsComplete, IReadOnlyList<string> MissingForPlatformApps, SignerDto? Signer)
 {
     public static LegalEntityDto From(LegalEntityStatus s) =>
-        new(s.IsComplete, s.MissingFields, s.LegalNameAr, s.LegalNameEn, s.ContactMailbox, s.PrivacyPolicyUrl, s.TermsUrl, s.DataDeletionUrl, s.PrimaryDomain);
+        new(s.IsComplete, s.MissingFields, s.LegalNameAr, s.LegalNameEn, s.ContactMailbox, s.PrivacyPolicyUrl, s.TermsUrl, s.DataDeletionUrl, s.PrimaryDomain,
+            s.PlatformAppsComplete, s.MissingForPlatformApps,
+            s.Signer is { } g ? new SignerDto(g.DisplayName, g.PositionTitleEn, g.PositionTitleAr, g.UnitNameEn, g.UnitNameAr, g.UnitRule) : null);
 }
 
+/// <summary>The signer of the platform apps, from Organization (read-only; no person id).</summary>
+public sealed record SignerDto(string DisplayName, string? PositionTitleEn, string? PositionTitleAr, string UnitNameEn, string UnitNameAr, string UnitRule);
+
 /// <summary>What the Accounts page needs: whether Connect may be used, and which networks this platform offers.</summary>
-public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet);
+public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl, bool ContactMailboxSet, bool CanConnectFacebook);
 
 /// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only).</summary>
 public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity);

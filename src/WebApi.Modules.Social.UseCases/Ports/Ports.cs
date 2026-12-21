@@ -27,12 +27,22 @@ public interface ILegalEntityStatusReader
 
 /// <param name="IsComplete">The fields the networks' reviews need are filled in (the Connect buttons are gated by it).</param>
 /// <param name="MissingFields">Organization's field names (<c>LegalEntityFields</c>): LegalName, DisplayName, RegistrationNumber,
-/// CountryCode, Address, Domains, ResponsiblePerson, ContactEmail; or <c>Organization</c> when its record cannot be read.</param>
+/// CountryCode, Address, Domains, ResponsiblePerson, ContactEmail (and <c>Signer</c> in <c>PlatformAppsMissing</c>); or <c>Organization</c> when its record cannot be read.</param>
 /// <param name="PrimaryDomain">The domain flagged primary in Organization's domains list; the platform-level privacy, terms and
 /// data-deletion pages are hosted on it.</param>
 public sealed record LegalEntityStatus(bool IsComplete, IReadOnlyList<string> MissingFields, string? LegalNameAr = null, string? LegalNameEn = null,
     string? ContactMailbox = null, string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null,
-    string? PrimaryDomain = null);
+    string? PrimaryDomain = null, SignerInfo? Signer = null, IReadOnlyList<string>? PlatformAppsMissing = null)
+{
+    /// <summary>What a tenant that owns platform apps (Facebook) is missing: the plain list plus <c>Signer</c>. Without a separate list, the plain one.</summary>
+    public IReadOnlyList<string> MissingForPlatformApps => PlatformAppsMissing ?? MissingFields;
+
+    public bool PlatformAppsComplete => MissingForPlatformApps.Count == 0;
+}
+
+/// <summary>The person who signs the platform apps' developer terms: the head of the owning organization's Development unit, as Organization names it (never typed here).</summary>
+/// <param name="UnitRule">How Organization found the unit: <c>chosen</c>, <c>category</c> or <c>name</c>.</param>
+public sealed record SignerInfo(string DisplayName, string? PositionTitleEn, string? PositionTitleAr, string UnitNameEn, string UnitNameAr, string UnitRule);
 
 /// <summary>The Facebook sign-in's three calls (Infrastructure implements them over the Graph API).</summary>
 public interface IFacebookOAuth
