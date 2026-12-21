@@ -299,7 +299,7 @@ comments. Tokens only in the vault, never returned or logged (the tests check me
   The stored credential is the **refresh token**. **X rotates it on every use and the old one dies**, so `CredentialRotation` carries the new one out of the client and
   `AccountCredentials` saves it (new vault item, the old one deleted, audited `account.token-rotated` without any token) after every call, **a failed one included**; connecting does
   the same. Two replicas using one account at the same moment can still lose a race (see below).
-- **Post:** the teaser text and, on a line of its own, the story's link. Optional image (`Social:X:AttachImage`, default off: the link already shows the image as a card; it is read through the
+- **Post:** the teaser text and, on a line of its own, the story's link. Optional image (`Social:X:AttachImage`, default off; tested with fakes, the real upload call is not verified against X: the link already shows the image as a card; it is read through the
   allowed-hosts source, up to `MaxImageMegabytes`). Delete and the numbers (impressions, likes, reposts + quotes, replies) are supported; replies are not read (a paid search).
 - **Counting, in one place** (`XTextCounter`; **unverified**): 280 weighted units; U+0000–U+10FF (so Arabic), U+2000–U+200D, U+2010–U+201F and U+2032–U+2037 weigh 1, everything else (emoji, CJK) 2;
   a URL weighs 23; the link line adds 1 + 23. The post page, the limits and the provider all use it.
@@ -373,10 +373,14 @@ comments. Tokens only in the vault, never returned or logged (the tests check me
   (`offline.access`, `media.write`), that the refresh token is single use and rotates, the weighted counting rules, the price (the defaults are placeholders) and what X bills on a failed call, the 402 and
   429 answers; Instagram's `/media`, `/media_publish`, `status_code` values, `permalink`, `me/accounts?fields=instagram_business_account`, the permissions each needs (and that each needs App Review and
   business verification), the 2,200-character caption, the JPEG-only image rule and its size/ratio limits, the daily publishing limit (not enforced here), and `from`/`username` in comments.
-- **X token rotation race:** two replicas (or a post and the poller) using the same account at the same instant can both spend the same refresh token; one loses and the account then shows "needs reconnect".
-  There is no per-account lock yet. A crash between X's answer and the save loses the new token the same way.
-- The X spend is the module's estimate, counted when a call is made; X's real bill, free tiers or changed prices are not read. The cap is per tenant per calendar month, not per account.
-- Instagram needs an image: rules and drafts for stories without one are made and then fail at send. Carousels, Reels, stories, tagging and alt text are not done. X polls, threads, quote posts and video are not done.
+- **X token rotation race (handled):** every call on an X account (post, delete, the poller's read) first takes a **lease on the account row** (one conditional UPDATE, so it holds across replicas),
+  reloads the account to get the newest token reference, makes the call, saves the rotated token and releases the lease. A lease that is never released (a crash) runs out after 2 minutes.
+  A caller that waits longer than `Social:AccountLockWaitSeconds` (30) gets a retryable "still running" answer without spending the token or the cap (the poller defers 2 minutes).
+  Still open: a crash between X's answer and the save loses the new token (the account then needs a reconnect); the lease only guards this module's calls, not another system using the same X token.
+- **Spend cap (handled):** the cap is checked and counted in one conditional UPDATE (`IUsageCounter`), so replicas cannot both pass it and refunds never go below zero. It is still per tenant per calendar month, not per account,
+  and still only the module's estimate.
+- **Rules and images:** a rule for an Instagram account makes no draft for a story without an image, or with one that is not a public https address on an allowed host; it audits `rule.skipped` with the reason instead.
+  A hand-made draft or Post now for such a story still fails at send time with the same reason.
 - The Accounts and Post-now pages' new sections and the two callback pages compile and their texts are checked, but were never opened in a browser.
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 

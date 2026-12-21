@@ -39,6 +39,8 @@ public static class InfrastructureServiceExtensions
 
         services.AddScoped<ISocialNetwork, TelegramNetwork>();
         services.AddScoped<ISocialNetwork, FacebookNetwork>();
+        services.AddScoped<IAccountLeases, Data.AccountLeases>();
+        services.AddScoped<IUsageCounter, Data.UsageCounter>();
         services.AddScoped<FacebookOAuth>();
         services.AddScoped<IFacebookOAuth>(sp => sp.GetRequiredService<FacebookOAuth>());
         services.AddScoped<ISocialNetwork, XNetwork>();

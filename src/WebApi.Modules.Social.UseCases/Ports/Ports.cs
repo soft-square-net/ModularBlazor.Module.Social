@@ -66,6 +66,22 @@ public interface IYouTubeOAuth
 }
 
 /// <summary>The X sign-in's server side (OAuth 2.0 with PKCE; the module keeps the refresh token).</summary>
+/// <summary>
+/// One call at a time per account for networks that rotate the credential (X): a lease kept in the database, so it holds across replicas.
+/// <see cref="ClaimAsync"/> waits for the holder, then reloads the account (its newest token reference) and returns the lease; null when it is still busy after the wait.
+/// </summary>
+public interface IAccountLeases
+{
+    Task<IAsyncDisposable?> ClaimAsync(Core.Accounts.SocialAccount account, TimeSpan lease, TimeSpan wait, CancellationToken ct);
+}
+
+/// <summary>Counts usage against a limit in one atomic step (so replicas cannot both pass the cap) and gives it back.</summary>
+public interface IUsageCounter
+{
+    Task<bool> TryAddAsync(string network, string period, long units, long limit, CancellationToken ct);
+    Task RemoveAsync(string network, string period, long units, CancellationToken ct);
+}
+
 public interface IXOAuth
 {
     string BuildAuthorizeUrl(string state, string codeChallenge);

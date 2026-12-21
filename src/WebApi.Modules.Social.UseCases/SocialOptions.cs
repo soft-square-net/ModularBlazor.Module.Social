@@ -23,6 +23,8 @@ public sealed class SocialOptions
     public FacebookOptions Facebook { get; set; } = new();
     public YouTubeOptions YouTube { get; set; } = new();
     public StatsOptions Stats { get; set; } = new();
+    /// <summary>How long a call waits for another call on the same X account (X rotates the token on each use, so they cannot overlap) before it is told to try later.</summary>
+    public int AccountLockWaitSeconds { get; set; } = 30;
     public XOptions X { get; set; } = new();
     public InstagramOptions Instagram { get; set; } = new();
     public ApprovalOptions Approval { get; set; } = new();

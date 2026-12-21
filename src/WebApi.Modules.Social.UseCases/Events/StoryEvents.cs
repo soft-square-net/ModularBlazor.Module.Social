@@ -54,6 +54,12 @@ public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepositor
 
             var story = await stories.GetAsync(storyId, culture, ct);
             if (story is null) continue; // not live (any more): nothing to post
+            if (networks.Get(account.Network)!.CannotPostReason(story.ImageUrl) is { } why)
+            {
+                // e.g. Instagram needs an image: no draft is made that could only fail at send time, and the editors can see why.
+                await audit.RecordAsync(AuditActions.RuleSkipped, account.Id, null, $"{account.Network}: story {story.PublicId} by rule '{rule.Name}': {why}", ct);
+                continue;
+            }
             var link = StoryLinks.Absolute(options.Value.SiteBaseUrl, story.Path);
             if (link is null) throw new InvalidOperationException("Social:SiteBaseUrl is not set, so a draft cannot be made."); // thrown: the event is delivered again after it is set
 

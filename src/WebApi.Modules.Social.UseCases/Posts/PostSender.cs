@@ -21,6 +21,11 @@ public sealed class PostSender(SocialSecrets secrets, IRepository<SocialAccount>
 {
     public async Task<Result<PostDto>> SendAsync(SocialPost post, SocialAccount account, ISocialNetwork provider, CancellationToken ct, bool scheduled = false)
     {
+        // X rotates its refresh token on every use: one call at a time per account (across replicas), and the account is reloaded so its token reference is the newest.
+        await using var lease = await credentials.LockAsync(account, provider.RotatesCredential, ct);
+        if (lease is null)
+            return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Unavailable, "Another call on this account is still running; try again in a moment."), scheduled, ct);
+
         string token;
         try { token = await secrets.RevealTokenAsync(account.Id, account.SecretRef!, ct); }
         catch (System.Security.Cryptography.CryptographicException)

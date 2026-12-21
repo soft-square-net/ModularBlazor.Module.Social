@@ -98,6 +98,12 @@ public interface ISocialNetwork
 
     Task<NetworkOutcome<bool>> DeleteAsync(DeleteRequest request, CancellationToken ct);
 
+    /// <summary>True when the network replaces the credential every time it is used (X): calls on one account must then run one at a time.</summary>
+    bool RotatesCredential => false;
+
+    /// <summary>Why a post with this image can never be sent here (null: it can). Lets rules skip it up front instead of leaving a draft that fails.</summary>
+    string? CannotPostReason(string? imageUrl) => null;
+
     /// <summary>Whether the network lets the module read a post's numbers back (optional; false by default).</summary>
     bool SupportsStats => false;
 

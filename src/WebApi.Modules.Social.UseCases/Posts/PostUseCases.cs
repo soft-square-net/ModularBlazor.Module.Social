@@ -133,6 +133,8 @@ public sealed class DeletePostHandler(IRepository<SocialPost> posts, IRepository
         var provider = networks.Get(post.Network);
         if (provider is null) return Result<PostDto>.Conflict($"The network '{post.Network}' is not available.");
 
+        await using var lease = await credentials.LockAsync(account, provider.RotatesCredential, ct);
+        if (lease is null) return Result<PostDto>.Conflict("Another call on this account is still running; try again in a moment.");
         var token = await secrets.RevealTokenAsync(account.Id, account.SecretRef!, ct);
         var outcome = await provider.DeleteAsync(new DeleteRequest(token, account.ExternalId, post.ExternalId), ct);
         await credentials.SaveRotatedAsync(account, ct);

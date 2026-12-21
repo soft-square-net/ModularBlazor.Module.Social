@@ -41,7 +41,7 @@ public static class MetricSchedule
 /// What a network may be asked: calls or quota units per quota day (YouTube, Facebook, Instagram), or the estimated spend per calendar month in micro-dollars (X, whose
 /// cap is 0 = blocked by default). Telegram is not limited here.
 /// </summary>
-public sealed class UsageBudget(IRepository<ApiUsage> usage, IOptions<SocialOptions> options, TimeProvider clock)
+public sealed class UsageBudget(IRepository<ApiUsage> usage, IUsageCounter counter, IOptions<SocialOptions> options, TimeProvider clock)
 {
     public long LimitOf(string network) => network switch
     {
@@ -69,19 +69,14 @@ public sealed class UsageBudget(IRepository<ApiUsage> usage, IOptions<SocialOpti
     {
         var limit = LimitOf(network);
         if (limit == long.MaxValue) return true;
-        var period = Period(network);
-        var row = await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, period), ct);
-        if ((row?.Units ?? 0) + units > limit) return false;
-        if (row is null) { row = ApiUsage.Start(network, period); row.Add(units); await usage.AddAsync(row, ct); }
-        else { row.Add(units); await usage.UpdateAsync(row, ct); }
-        return true;
+        return await counter.TryAddAsync(network, Period(network), units, limit, ct); // one atomic step: two replicas cannot both pass the cap
     }
 
     /// <summary>Gives back what a call that did not go through had reserved.</summary>
     public async Task RefundAsync(string network, long units, CancellationToken ct)
     {
         if (LimitOf(network) == long.MaxValue) return;
-        if (await usage.FirstOrDefaultAsync(new UsageOfDaySpec(network, Period(network)), ct) is { } row) { row.Add(-units); await usage.UpdateAsync(row, ct); }
+        await counter.RemoveAsync(network, Period(network), units, ct);
     }
 }
 
@@ -163,6 +158,12 @@ public sealed class MetricsRunner(IRepository<SocialMetric> metrics, IRepository
         if (account is null || !account.CanPublish)
         {
             metric.Failed("The account is not connected.", now + MetricSchedule.Backoff(metric.FailedAttempts + 1, s)); await metrics.UpdateAsync(metric, ct); return false;
+        }
+
+        await using var lease = await credentials.LockAsync(account, provider.RotatesCredential, ct);
+        if (lease is null)
+        {
+            metric.Defer("Another call on this account is still running.", now.AddMinutes(2)); await metrics.UpdateAsync(metric, ct); return false;
         }
 
         long statsCost = post.Network switch { SocialNetworkKeys.YouTube => s.YouTubeStatsCost, SocialNetworkKeys.X => options.Value.X.ReadCostMicro, _ => 1 };

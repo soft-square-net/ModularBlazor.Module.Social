@@ -171,6 +171,15 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
 
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<long>("LeaseUntilTicks")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(0L);
+
                     b.Property<string>("Network")
                         .IsRequired()
                         .HasMaxLength(20)

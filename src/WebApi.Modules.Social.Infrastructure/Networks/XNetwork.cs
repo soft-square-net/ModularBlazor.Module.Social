@@ -18,6 +18,8 @@ public sealed class XNetwork(IXClient client, IVideoSource images, IOptions<Soci
 
     public string Key => SocialNetworkKeys.X;
 
+    public bool RotatesCredential => true;
+
     public int Limit(bool withImage) => XTextCounter.Limit;
 
     public int Measure(string text, string linkUrl) => XTextCounter.Measure(text, linkUrl);

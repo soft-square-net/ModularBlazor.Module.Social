@@ -47,6 +47,10 @@ public sealed class InstagramNetwork(IInstagramClient client, IOptions<SocialOpt
     public Task<NetworkOutcome<CommentBatch>> ReadCommentsAsync(CommentsRequest request, CancellationToken ct) =>
         client.ListCommentsAsync(request.Credential, request.ExternalId, request.Cursor, request.Max, ct);
 
+    public string? CannotPostReason(string? imageUrl) =>
+        string.IsNullOrWhiteSpace(imageUrl) ? "an Instagram post needs an image and the story has none"
+        : !ImageAllowed(imageUrl) ? "the story's image is not a public https address on an allowed host" : null;
+
     /// <summary>https only, no credentials in the address, and a host from the settings (else the site's and the API's).</summary>
     public bool ImageAllowed(string address)
     {

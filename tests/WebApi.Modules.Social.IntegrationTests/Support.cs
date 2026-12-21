@@ -404,6 +404,9 @@ public sealed class Harness : IDisposable
         Connector = new AccountConnector(Networks, Secrets, Accounts, AuditTrail, Access, Clock, Legal, Rotation);
     }
 
+    /// <summary>Another replica: its own context over the same database.</summary>
+    public SocialDbContext Replica() => _db.For(Tenant);
+
     public void SignInAs(string user) => Access.UserId.Returns(user);
 
     public IWorkflowIdentities Identities { get; } = Substitute.For<IWorkflowIdentities>();
@@ -444,7 +447,7 @@ public sealed class Harness : IDisposable
     public ListEmbedsHandler ListEmbeds() => new(Posts, Videos, Options);
     public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Access, Clock);
-    public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail);
+    public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail, Leases, Options);
     public GetReadinessHandler Readiness() => new(Legal, Options, Networks, Apps, Budget);
     public StartXHandler StartX() => new(XOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public CompleteXHandler CompleteX() => new(XOAuth, Secrets, States, Connector, Access, Clock);
@@ -469,7 +472,9 @@ public sealed class Harness : IDisposable
     }
 
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.CommentPurger Purger => new(Comments, Metrics, AuditTrail);
-    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.UsageBudget Budget => new(Usage, Options, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.UsageBudget Budget => new(Usage, Counter, Options, Clock);
+    public soft.square.net.WebApi.Modules.Social.Infrastructure.Data.AccountLeases Leases => new(Context, Clock);
+    public soft.square.net.WebApi.Modules.Social.Infrastructure.Data.UsageCounter Counter => new(Context);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner Metric => new(Metrics, Posts, Accounts, Comments, Networks, Secrets, Budget, AuditTrail, Credentials, Events, Options, Clock,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner>.Instance);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.GetStoryStatsHandler StoryStats() => new(Posts, Metrics, Comments, Accounts, Networks);

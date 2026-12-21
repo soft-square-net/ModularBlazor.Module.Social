@@ -24,6 +24,8 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<SocialAccoun
         account.Property(a => a.ConnectedBy).HasMaxLength(SocialAccount.UserIdLength);
         account.Property(a => a.LastError).HasMaxLength(SocialAccount.ErrorLength);
         account.Property(a => a.Version).IsConcurrencyToken();
+        account.Property<string?>("LeaseOwner").HasMaxLength(40);
+        account.Property<long>("LeaseUntilTicks").HasDefaultValue(0L); // see AccountLeases
         account.Ignore(a => a.Posters);
         account.Ignore(a => a.HasSecret);
         account.Ignore(a => a.CanPublish);
