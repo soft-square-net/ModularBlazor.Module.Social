@@ -7,6 +7,7 @@ public static class AuditActions
     public const string AccountDisconnected = "account.disconnected";
     public const string AccountPostersChanged = "account.posters-changed";
     public const string AccountNeedsReconnect = "account.needs-reconnect";
+    public const string SettingsChanged = "settings.changed";
     public const string PostSent = "post.sent";
     public const string PostFailed = "post.failed";
     public const string PostDeleted = "post.deleted";

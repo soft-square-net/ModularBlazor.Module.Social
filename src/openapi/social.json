@@ -247,6 +247,56 @@
         }
       }
     },
+    "/api/social/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "The platform apps' settings.",
+        "operationId": "Social_GetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Change the platform apps' contact mailbox.",
+        "operationId": "Social_UpdateSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/posts": {
       "get": {
         "tags": [
@@ -564,7 +614,8 @@
           "contactMailbox",
           "privacyPolicyUrl",
           "termsUrl",
-          "dataDeletionUrl"
+          "dataDeletionUrl",
+          "primaryDomain"
         ],
         "type": "object",
         "properties": {
@@ -608,6 +659,12 @@
             ]
           },
           "dataDeletionUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryDomain": {
             "type": [
               "null",
               "string"
@@ -820,7 +877,8 @@
           "canConnect",
           "telegramAvailable",
           "facebookAvailable",
-          "siteBaseUrl"
+          "siteBaseUrl",
+          "contactMailboxSet"
         ],
         "type": "object",
         "properties": {
@@ -841,6 +899,9 @@
               "null",
               "string"
             ]
+          },
+          "contactMailboxSet": {
+            "type": "boolean"
           }
         }
       },
@@ -870,6 +931,50 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SettingsDto": {
+        "required": [
+          "contactMailbox",
+          "updatedAt",
+          "updatedBy",
+          "platformAppsReady",
+          "primaryDomain",
+          "legalEntity"
+        ],
+        "type": "object",
+        "properties": {
+          "contactMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "platformAppsReady": {
+            "type": "boolean"
+          },
+          "primaryDomain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalEntity": {
+            "$ref": "#/components/schemas/LegalEntityDto"
           }
         }
       },
@@ -924,6 +1029,17 @@
             }
           }
         }
+      },
+      "UpdateSettingsRequest": {
+        "required": [
+          "contactMailbox"
+        ],
+        "type": "object",
+        "properties": {
+          "contactMailbox": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -958,6 +1074,9 @@
   "tags": [
     {
       "name": "Accounts"
+    },
+    {
+      "name": "Settings"
     },
     {
       "name": "Posts"

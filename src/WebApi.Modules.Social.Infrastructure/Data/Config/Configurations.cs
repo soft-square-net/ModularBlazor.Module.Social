@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Social.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
@@ -79,5 +80,17 @@ public sealed class OAuthStateConfiguration : IEntityTypeConfiguration<OAuthStat
         state.Property(s => s.VerifierRef).HasMaxLength(SocialAccount.SecretRefLength);
         state.Property(s => s.UserTokenRef).HasMaxLength(SocialAccount.SecretRefLength);
         state.HasIndex(s => s.State).IsUnique();
+    }
+}
+
+public sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<PlatformSettings> settings)
+    {
+        settings.ToTable("platform_settings");
+        settings.Property(s => s.ContactMailbox).HasMaxLength(PlatformSettings.MailboxLength);
+        settings.Property(s => s.UpdatedBy).HasMaxLength(SocialAccount.UserIdLength);
+        // One row per tenant: a second concurrent first save loses on this index.
+        settings.HasIndex(s => s.TenantId).IsUnique();
     }
 }

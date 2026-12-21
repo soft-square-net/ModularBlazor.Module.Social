@@ -15,12 +15,17 @@ public static class SocialPermissions
     /// <summary>Read the module's settings and readiness: the legal-entity check, the networks the platform offers.</summary>
     public const string SettingsRead = "social.settings.read";
 
+    /// <summary>Change the platform apps' settings (the contact mailbox the Meta and Google reviewers write to).</summary>
+    public const string SettingsManage = "social.settings.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         // Moves secrets (it stores the tokens that post for the tenant): never held while someone acts as another user.
         new(AccountsManage, "Connect and disconnect the tenant's social accounts, and choose who may post to each.") { BlockedWhileActing = true },
         new(Publish, "Post a published story to the social accounts one is allowed on, and delete such a post."),
         new(AnalyticsRead, "Read the history of social posts and how they did."),
+        // Who the app reviewers write to: changes how the platform is reached, so never while acting as someone else.
+        new(SettingsManage, "Change the social module's platform settings: the contact mailbox of the Meta and Google app reviews.") { BlockedWhileActing = true },
         new(SettingsRead, "Read the social module's settings: which networks are available and whether the organisation's legal data is complete.")
     ];
 }

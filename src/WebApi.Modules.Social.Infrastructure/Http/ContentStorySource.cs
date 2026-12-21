@@ -121,10 +121,10 @@ public sealed partial class ContentStorySource(SocialGateway gateway, IOptions<S
 public sealed class StubLegalEntityReader(IOptions<SocialOptions> options) : ILegalEntityReader
 {
     public static readonly string[] RequiredFields =
-        ["legalName", "registrationNumber", "country", "address", "domain", "responsiblePerson", "contactMailbox", "privacyPolicyUrl", "termsUrl", "dataDeletionUrl"];
+        ["legalName", "registrationNumber", "country", "address", "domain", "primaryDomain", "responsiblePerson", "contactMailbox", "privacyPolicyUrl", "termsUrl", "dataDeletionUrl"];
 
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
         Task.FromResult(options.Value.LegalEntity.StubComplete
-            ? new LegalEntityStatus(true, [])
+            ? new LegalEntityStatus(true, [], PrimaryDomain: Uri.TryCreate(options.Value.SiteBaseUrl, UriKind.Absolute, out var site) ? site.Host : null)
             : new LegalEntityStatus(false, RequiredFields));
 }

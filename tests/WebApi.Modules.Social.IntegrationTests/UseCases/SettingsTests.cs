@@ -1,0 +1,90 @@
+using Ardalis.Result;
+using Microsoft.EntityFrameworkCore;
+using soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
+using soft.square.net.WebApi.Modules.Social.UseCases.Settings;
+
+namespace soft.square.net.WebApi.Modules.Social.IntegrationTests.UseCases;
+
+public class SettingsTests : IDisposable
+{
+    private readonly Harness _h = new();
+    public void Dispose() => _h.Dispose();
+
+    [Fact]
+    public async Task Nothing_is_set_at_first_and_the_primary_domain_comes_from_the_legal_reader()
+    {
+        var settings = (await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value;
+        Assert.Null(settings.ContactMailbox);
+        Assert.False(settings.PlatformAppsReady);
+        Assert.Equal("news.example", settings.PrimaryDomain);
+    }
+
+    [Fact]
+    public async Task Setting_the_mailbox_stores_it_and_audits_the_change_with_the_old_and_new_value()
+    {
+        await _h.SetMailboxAsync("first@example.com");
+        var result = await _h.UpdateSettings().Handle(new UpdateSettingsCommand("  second@example.com "), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("second@example.com", result.Value.ContactMailbox);
+        Assert.True(result.Value.PlatformAppsReady);
+        Assert.Equal("user-1", result.Value.UpdatedBy);
+        Assert.Equal(1, await _h.Context.Settings.CountAsync());
+        var audit = (await _h.Context.Audit.Where(a => a.Action == "settings.changed").ToListAsync()).Select(a => a.Detail).ToList();
+        Assert.Equal(2, audit.Count);
+        Assert.Contains(audit, d => d!.Contains("first@example.com") && d.Contains("second@example.com"));
+    }
+
+    [Fact]
+    public async Task Saving_the_same_mailbox_again_is_not_audited_again()
+    {
+        await _h.SetMailboxAsync();
+        await _h.SetMailboxAsync();
+        Assert.Equal(1, await _h.Context.Audit.CountAsync(a => a.Action == "settings.changed"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-email")]
+    [InlineData("a@b")]
+    [InlineData("Name <a@example.com>")]
+    [InlineData("a@example.com, b@example.com")]
+    [InlineData("a b@example.com")]
+    public async Task An_invalid_mailbox_is_refused_and_nothing_is_stored_or_audited(string value)
+    {
+        var result = await _h.UpdateSettings().Handle(new UpdateSettingsCommand(value), default);
+
+        Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal(0, await _h.Context.Settings.CountAsync());
+        Assert.Equal(0, await _h.Context.Audit.CountAsync());
+    }
+
+    [Fact]
+    public async Task Facebook_cannot_start_until_the_mailbox_is_set()
+    {
+        var blocked = await _h.StartFacebook().Handle(new StartFacebookCommand(), default);
+        Assert.Equal(ResultStatus.Conflict, blocked.Status);
+        Assert.Contains("contact mailbox", blocked.Errors.Single());
+
+        await _h.SetMailboxAsync();
+        Assert.True((await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Readiness_says_whether_the_mailbox_is_set()
+    {
+        var handler = new GetReadinessHandler(_h.Legal, Microsoft.Extensions.Options.Options.Create(_h.Settings), _h.Networks, _h.Apps);
+        Assert.False((await handler.Handle(new GetReadinessQuery(), default)).Value.ContactMailboxSet);
+        await _h.SetMailboxAsync();
+        Assert.True((await handler.Handle(new GetReadinessQuery(), default)).Value.ContactMailboxSet);
+    }
+
+    [Fact]
+    public async Task Another_tenant_has_its_own_settings()
+    {
+        await _h.SetMailboxAsync();
+        using var db = new Data.SocialDatabase();
+        await using var other = db.For("globex");
+        Assert.Equal(0, await other.Settings.CountAsync());
+    }
+}

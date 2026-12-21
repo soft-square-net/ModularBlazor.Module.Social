@@ -14,6 +14,7 @@ using soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 using soft.square.net.WebApi.Modules.Social.UseCases.Networks;
 using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 using soft.square.net.WebApi.Modules.Social.UseCases.Posts;
+using soft.square.net.WebApi.Modules.Social.UseCases.Settings;
 
 namespace soft.square.net.WebApi.Modules.Social.IntegrationTests;
 
@@ -69,7 +70,7 @@ public sealed class FakeLegal : ILegalEntityReader
 {
     public bool Complete { get; set; } = true;
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
-        Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"]));
+        Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"], PrimaryDomain: "news.example"));
 }
 
 public sealed class FakeFacebookOAuth : IFacebookOAuth
@@ -108,6 +109,8 @@ public sealed class Harness : IDisposable
     public EfRepository<SocialDbContext, SocialPost> Posts { get; }
     public EfRepository<SocialDbContext, AuditEntry> Audit { get; }
     public EfRepository<SocialDbContext, OAuthState> States { get; }
+    public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.PlatformSettings> SettingsRepo { get; }
+    public PlatformApps Apps { get; }
     public SocialSecrets Secrets { get; }
     public SocialNetworks Networks { get; }
     public AuditTrail AuditTrail { get; }
@@ -119,7 +122,7 @@ public sealed class Harness : IDisposable
         Access.UserId.Returns(user);
         Access.ActorId.Returns((string?)null);
         Context = _db.For(Tenant);
-        Accounts = new(Context); Posts = new(Context); Audit = new(Context); States = new(Context);
+        Accounts = new(Context); Posts = new(Context); Audit = new(Context); States = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
@@ -132,7 +135,10 @@ public sealed class Harness : IDisposable
 
     public PostNowHandler PostNow() => new(Stories, Networks, Secrets, Accounts, Posts, AuditTrail, Access, Options, Clock);
     public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock);
-    public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Options, Access, Clock);
+    public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
+    public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock);
+    public GetSettingsHandler GetSettings() => new(Apps, Legal);
+    public Task SetMailboxAsync(string mailbox = "press@example.com") => UpdateSettings().Handle(new UpdateSettingsCommand(mailbox), default).AsTask();
     public FacebookPages FacebookPages => new(OAuth, Connector, Secrets, States, Clock);
     public CompleteFacebookHandler CompleteFacebook() => new(OAuth, Secrets, States, FacebookPages, Access, Clock);
     public SelectFacebookPageHandler SelectFacebookPage() => new(Secrets, States, FacebookPages, Access, Clock);

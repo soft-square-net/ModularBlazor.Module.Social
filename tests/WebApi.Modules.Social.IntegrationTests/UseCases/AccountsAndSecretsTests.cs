@@ -99,6 +99,7 @@ public class AccountsAndSecretsTests : IDisposable
     [Fact]
     public async Task Facebook_start_keeps_state_server_side_and_the_pkce_verifier_in_the_vault_only()
     {
+        await _h.SetMailboxAsync();
         var start = await _h.StartFacebook().Handle(new StartFacebookCommand(), default);
 
         Assert.True(start.IsSuccess);
@@ -112,6 +113,7 @@ public class AccountsAndSecretsTests : IDisposable
     [Fact]
     public async Task Facebook_start_needs_the_platform_app_and_the_legal_data()
     {
+        await _h.SetMailboxAsync();
         _h.Settings.Facebook.AppSecret = "";
         Assert.Equal(ResultStatus.Conflict, (await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).Status);
         _h.Settings.Facebook.AppSecret = "x";
@@ -119,7 +121,7 @@ public class AccountsAndSecretsTests : IDisposable
         Assert.Equal(ResultStatus.Conflict, (await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).Status);
     }
 
-    private async Task<string> StartAsync() => (await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).Value.State;
+    private async Task<string> StartAsync() { await _h.SetMailboxAsync(); return (await _h.StartFacebook().Handle(new StartFacebookCommand(), default)).Value.State; }
 
     [Fact]
     public async Task One_page_is_connected_at_once_with_the_verifier_given_to_the_exchange()

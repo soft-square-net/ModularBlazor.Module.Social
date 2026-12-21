@@ -11,6 +11,7 @@ public static class MissingFields
         "country" => "Country",
         "address" => "Address",
         "domain" => "Website domain",
+        "primaryDomain" => "Primary domain",
         "responsiblePerson" => "Responsible person",
         "contactMailbox" => "Contact mailbox",
         "privacyPolicyUrl" => "Privacy policy address",
@@ -21,7 +22,7 @@ public static class MissingFields
 
     public static IReadOnlyList<string> All { get; } =
     [
-        "legalName", "registrationNumber", "taxId", "country", "address", "domain", "responsiblePerson", "contactMailbox",
+        "legalName", "registrationNumber", "taxId", "country", "address", "domain", "primaryDomain", "responsiblePerson", "contactMailbox",
         "privacyPolicyUrl", "termsUrl", "dataDeletionUrl"
     ];
 }

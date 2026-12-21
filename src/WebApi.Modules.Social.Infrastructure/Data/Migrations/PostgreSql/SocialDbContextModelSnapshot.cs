@@ -191,6 +191,37 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.P
                     b.ToTable("audit", "social");
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.PlatformSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactMailbox")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("platform_settings", "social");
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Posts.SocialPost", b =>
                 {
                     b.Property<Guid>("Id")

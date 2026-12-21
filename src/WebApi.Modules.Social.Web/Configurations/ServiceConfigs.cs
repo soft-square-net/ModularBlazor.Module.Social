@@ -26,6 +26,7 @@ public static class ServiceConfigs
         services.AddScoped<SocialSecrets>();
         services.AddScoped<AuditTrail>();
         services.AddScoped<AccountConnector>();
+        services.AddScoped<UseCases.Settings.PlatformApps>();
         services.AddScoped<FacebookPages>();
 
         services.AddMediatorSourceGen();

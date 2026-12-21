@@ -1,0 +1,106 @@
+@page "/social/settings"
+@inherits SocialPageBase
+
+@*
+  Settings. "Platform apps": the contact mailbox the Meta and Google reviewers write to. Everyone with social.settings.read
+  sees it; only social.settings.manage changes it (every change is audited). It is the module's own setting, apart from the
+  organisation's legal data below, which is read from Organization and shown read-only.
+*@
+
+<PageHeader Title="@L["Settings"]" />
+
+<div class="mud-container social-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Platform apps"]</h2>
+    <p class="mud-typography mud-typography-body2 social-muted">
+      @L["The address the Meta and Google reviewers write to about the platform's apps. The Facebook sign-in cannot be used until it is set."]
+    </p>
+
+    @if (_settings is not null)
+    {
+      <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="social-mailbox">@L["Contact mailbox"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="social-mailbox" class="mud-input-slot" type="email" dir="ltr" maxlength="254" autocomplete="off" spellcheck="false"
+                   readonly="@(!CanManageSettings)" @bind="_mailbox" />
+          </div>
+        </div>
+        <p class="mud-typography mud-typography-caption @(_settings.PlatformAppsReady ? "social-muted" : "social-error")">
+          @(_settings.PlatformAppsReady ? L["Set."] : L["Not set yet."])
+          @if (_settings.UpdatedAt is { } at)
+          {
+            @(" " + string.Format(L["Last changed {0} by {1}."], at.ToLocalTime().ToString("g"), Who(_settings.UpdatedBy ?? "")))
+          }
+        </p>
+        @if (CanManageSettings)
+        {
+          <div class="social-actions">
+            <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || string.IsNullOrWhiteSpace(_mailbox))">@L["Save"]</button>
+          </div>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-caption social-muted">@L["You may read this, not change it."]</p>
+        }
+      </form>
+    }
+    else if (Busy)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["Loading…"]</p>
+    }
+  </section>
+
+  @if (_settings is not null)
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["The owning organization"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["From Organization (read-only). The platform's privacy, terms and data-deletion pages are hosted on its primary domain."]
+      </p>
+      <dl>
+        <dt>@L["Primary domain"]</dt>
+        <dd class="social-link">@(_settings.PrimaryDomain ?? "—")</dd>
+      </dl>
+      @if (_settings.LegalEntity.MissingFields.Count > 0)
+      {
+        <p class="mud-typography mud-typography-body2 social-alert">
+          @L["Missing:"] @string.Join(L[", "], _settings.LegalEntity.MissingFields.Select(f => L[Model.MissingFields.Text(f)].Value))
+        </p>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private SettingsDto? _settings;
+  private string _mailbox = "";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    _settings = await Api.GetSettingsAsync();
+    _mailbox = _settings.ContactMailbox ?? "";
+    await LoadNamesAsync([_settings.UpdatedBy]);
+  }, toast: false);
+
+  private Task SaveAsync()
+  {
+    if (!CanManageSettings) return Task.CompletedTask;
+    return RunAsync(async () =>
+    {
+      _settings = await Api.UpdateSettingsAsync(new UpdateSettingsRequest { ContactMailbox = _mailbox.Trim() });
+      _mailbox = _settings.ContactMailbox ?? "";
+      await LoadNamesAsync([_settings.UpdatedBy]);
+    }, async () => await MudTail.ToastAsync(L["Saved."], "success"));
+  }
+}

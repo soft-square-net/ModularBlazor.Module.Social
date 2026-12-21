@@ -33,7 +33,8 @@ The module's id, route prefix and database schema are `social`.
 | `social.accounts.manage` | Connect and disconnect accounts, choose who may post to each. Never held while acting as another user (`BlockedWhileActing`). |
 | `social.publish` | Preview the teaser, post a story, delete such a post. Also limited per account by its poster list. |
 | `social.analytics.read` | Read the post history. |
-| `social.settings.read` | Read the readiness (which networks are offered, whether the legal data is complete). |
+| `social.settings.read` | Read the readiness and the Settings page (read-only). |
+| `social.settings.manage` | Change the platform apps' contact mailbox (the Settings page). Blocked while acting. |
 
 ## Routes (under `/api/social`)
 
@@ -46,6 +47,7 @@ The module's id, route prefix and database schema are `social`.
 | `PUT /accounts/{id}/posters`, `DELETE /accounts/{id}` | `social.accounts.manage` | who may post; disconnect |
 | `GET /teaser?storyId=&culture=` | `social.publish` | the editable teaser, the link, the lead image, the character counts |
 | `POST /posts` | `social.publish` | Post now (idempotent per story version, network and account) |
+| `GET /settings`, `PUT /settings` | read: settings.read or manage; change: `social.settings.manage` | the platform apps' contact mailbox (validated email, audited) and the owning organization's primary domain (read-only) |
 | `GET /posts` | publish or analytics.read | history |
 | `DELETE /posts/{id}` | `social.publish` | take the post down on the network |
 
@@ -76,10 +78,22 @@ a stub; align the two when the real contract lands (`UseCases/Ports/Ports.cs`):
 public interface ILegalEntityReader { Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct); }
 public sealed record LegalEntityStatus(bool IsComplete, IReadOnlyList<string> MissingFields,
     string? LegalNameAr = null, string? LegalNameEn = null, string? ContactMailbox = null,
-    string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null);
-// MissingFields keys: legalName, registrationNumber, taxId, country, address, domain, responsiblePerson,
+    string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null,
+    string? PrimaryDomain = null);
+// PrimaryDomain: the domain flagged Primary in Organization's domains list; the platform-level privacy, terms
+//   and data-deletion pages are hosted on it.
+// MissingFields keys: legalName, registrationNumber, taxId, country, address, domain, primaryDomain, responsiblePerson,
 //                     contactMailbox, privacyPolicyUrl, termsUrl, dataDeletionUrl
 ```
+
+## Platform apps settings
+
+The contact mailbox that Meta and Google reviewers write to is entered on this module's **Settings** page, not in
+Organization: a validated email, required before the Facebook sign-in can start (`Conflict` otherwise), read-only for
+`social.settings.read`, editable with `social.settings.manage`, every change audited (`settings.changed`, old and new
+value). It is kept as one row per tenant in the module's schema (`platform_settings`), so "platform-level" means the
+tenant that owns the platform apps. The signer of the platform apps (the head of the owning organization's Development
+unit) is **not modelled yet**: it is to be read from Organization, and the reader shape above has no field for it.
 
 ## What is stubbed and untested
 

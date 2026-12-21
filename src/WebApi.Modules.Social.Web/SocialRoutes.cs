@@ -1,5 +1,6 @@
 using Carter;
 using Accounts = soft.square.net.WebApi.Modules.Social.Web.Accounts;
+using Settings = soft.square.net.WebApi.Modules.Social.Web.Settings;
 using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
 
 namespace soft.square.net.WebApi.Modules.Social.Web;
@@ -23,6 +24,10 @@ public sealed class SocialRoutes : ICarterModule
         Accounts.SelectFacebookPage.Map(accounts);
         Accounts.SetPosters.Map(accounts);
         Accounts.Disconnect.Map(accounts);
+
+        var settings = app.MapGroup("/settings").WithTags("Settings").AddEndpointFilter<SocialProblemsFilter>();
+        Settings.GetSettings.Map(settings);
+        Settings.UpdateSettings.Map(settings);
 
         var posts = app.MapGroup("/posts").WithTags("Posts").AddEndpointFilter<SocialProblemsFilter>();
         Posts.PreviewTeaser.Map(app.MapGroup("/teaser").WithTags("Posts").AddEndpointFilter<SocialProblemsFilter>());

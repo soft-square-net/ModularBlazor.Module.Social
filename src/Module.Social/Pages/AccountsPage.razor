@@ -21,6 +21,14 @@
     <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
   }
 
+  @if (_readiness is { ContactMailboxSet: false })
+  {
+    <p class="mud-typography mud-typography-body2 social-alert" role="status">
+      @L["Facebook sign-in is off until the platform apps' contact mailbox is set under Settings."]
+      <a href="social/settings">@L["Settings"]</a>
+    </p>
+  }
+
   @if (_readiness is { CanConnect: false })
   {
     <p class="mud-typography mud-typography-body2 social-alert" role="status">
@@ -71,7 +79,7 @@
       }
       <div class="social-actions">
         <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectFacebookAsync"
-                disabled="@(Busy || !_canConnect || !_facebookAvailable)">@L["Connect Facebook"]</button>
+                disabled="@(Busy || !_canConnect || !_facebookAvailable || _readiness?.ContactMailboxSet != true)">@L["Connect Facebook"]</button>
       </div>
     </section>
   }

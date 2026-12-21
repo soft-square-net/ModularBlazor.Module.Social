@@ -23,11 +23,13 @@ public interface ILegalEntityReader
     Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct);
 }
 
+/// <param name="PrimaryDomain">The owning organization's domain flagged Primary (a domains list in Organization's contract); the platform-level privacy, terms and data-deletion pages are hosted on it.</param>
 /// <param name="IsComplete">The fields the networks' reviews need are filled in (the Connect buttons are gated by it).</param>
 /// <param name="MissingFields">Keys of what is missing: <c>legalName</c>, <c>registrationNumber</c>, <c>taxId</c>, <c>country</c>, <c>address</c>,
-/// <c>domain</c>, <c>responsiblePerson</c>, <c>contactMailbox</c>, <c>privacyPolicyUrl</c>, <c>termsUrl</c>, <c>dataDeletionUrl</c>.</param>
+/// <c>domain</c>, <c>primaryDomain</c>, <c>responsiblePerson</c>, <c>contactMailbox</c>, <c>privacyPolicyUrl</c>, <c>termsUrl</c>, <c>dataDeletionUrl</c>.</param>
 public sealed record LegalEntityStatus(bool IsComplete, IReadOnlyList<string> MissingFields, string? LegalNameAr = null, string? LegalNameEn = null,
-    string? ContactMailbox = null, string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null);
+    string? ContactMailbox = null, string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null,
+    string? PrimaryDomain = null);
 
 /// <summary>The Facebook sign-in's three calls (Infrastructure implements them over the Graph API).</summary>
 public interface IFacebookOAuth

@@ -21,6 +21,7 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
 {
     public const string ManagePermission = "social.accounts.manage";
     public const string PublishPermission = "social.publish";
+    public const string SettingsManagePermission = "social.settings.manage";
 
     [Inject] protected IHttpClientFactory HttpClients { get; set; } = default!;
     [Inject] protected IStringLocalizerFactory TextFactory { get; set; } = default!;
@@ -39,6 +40,7 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
     protected SocialClient Api => new(HttpClients.CreateClient(HttpClientNames.WebApi));
 
     protected bool CanManage => Permissions.Has(ManagePermission);
+    protected bool CanManageSettings => Permissions.Has(SettingsManagePermission);
     protected bool CanPublish => Permissions.Has(PublishPermission);
 
     protected bool Busy { get; private set; }

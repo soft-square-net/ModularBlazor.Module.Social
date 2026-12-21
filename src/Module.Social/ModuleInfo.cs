@@ -16,3 +16,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
     Permissions = new[] { "social.publish" })]
 [assembly: MenuLink("accounts", "Accounts", "social/accounts", Parent = "social", Icon = "link", Order = 30,
     Permissions = new[] { "social.accounts.manage", "social.settings.read" })]
+[assembly: MenuLink("settings", "Settings", "social/settings", Parent = "social", Icon = "settings", Order = 40,
+    Permissions = new[] { "social.settings.read", "social.settings.manage" })]

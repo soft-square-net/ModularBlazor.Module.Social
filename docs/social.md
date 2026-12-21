@@ -63,6 +63,12 @@ the same account: the first post is returned (`alreadySent`) and nothing is sent
   an error, a DTO or a table.
 - `social.accounts.manage` is blocked while acting as another user.
 
+## Platform apps settings
+
+`GET/PUT /settings`: the contact mailbox for the Meta and Google reviews (module-owned, validated, audited, read-only with
+`social.settings.read`, changed with `social.settings.manage`). Without it `POST /accounts/facebook/start` answers Conflict.
+The legal-entity data (including `PrimaryDomain`) stays in Organization.
+
 ## Audit
 
 Every connect, disconnect, poster change, post, failure and take-down writes an `AuditEntry` (who, who acted, account,

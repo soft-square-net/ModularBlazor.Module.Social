@@ -9,7 +9,7 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 /// <summary>Step 1: a state and a PKCE challenge, kept server-side, and the address the browser goes to.</summary>
 public sealed record StartFacebookCommand : ICommand<Result<FacebookStartDto>>;
 
-public sealed class StartFacebookHandler(IFacebookOAuth oauth, SocialSecrets secrets, IRepository<OAuthState> states, AccountConnector connector,
+public sealed class StartFacebookHandler(IFacebookOAuth oauth, SocialSecrets secrets, IRepository<OAuthState> states, AccountConnector connector, Settings.PlatformApps apps,
     IOptions<SocialOptions> options, IAccessScopes access, TimeProvider clock) : ICommandHandler<StartFacebookCommand, Result<FacebookStartDto>>
 {
     public async ValueTask<Result<FacebookStartDto>> Handle(StartFacebookCommand command, CancellationToken ct)
@@ -18,6 +18,8 @@ public sealed class StartFacebookHandler(IFacebookOAuth oauth, SocialSecrets sec
         if (!options.Value.Facebook.Configured) return Result<FacebookStartDto>.Conflict("Facebook is not set up on this platform (the app id, secret and redirect address).");
         var ready = await connector.CheckReadyAsync(ct);
         if (!ready.IsSuccess) return ready.As<FacebookStartDto>();
+        var appsReady = await apps.CheckReadyAsync(ct);
+        if (!appsReady.IsSuccess) return appsReady.As<FacebookStartDto>();
 
         var id = Guid.NewGuid();
         var state = Pkce.RandomToken();

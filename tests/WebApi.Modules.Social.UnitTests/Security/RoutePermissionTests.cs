@@ -42,7 +42,7 @@ public class RoutePermissionTests
     public void Every_route_requires_a_permission()
     {
         var routes = Routes();
-        Assert.Equal(12, routes.Count);
+        Assert.Equal(14, routes.Count);
         Assert.All(routes, r => Assert.NotEmpty(r.Value));
     }
 
@@ -64,6 +64,15 @@ public class RoutePermissionTests
         Assert.Equal([SocialPermissions.Publish], Routes()[name]);
 
     [Fact]
+    public void Settings_are_read_with_read_or_manage_and_changed_with_manage_alone()
+    {
+        var routes = Routes();
+        Assert.Equal([SocialPermissions.SettingsManage], routes["Social_UpdateSettings"]);
+        Assert.Contains(SocialPermissions.SettingsRead, routes["Social_GetSettings"]);
+        Assert.DoesNotContain(SocialPermissions.SettingsManage, routes["Social_GetReadiness"]);
+    }
+
+    [Fact]
     public void Reading_routes_do_not_open_to_the_publish_only_actions_of_others()
     {
         var routes = Routes();
@@ -76,7 +85,9 @@ public class RoutePermissionTests
     {
         var manifest = new SocialModule().Manifest;
         var declared = manifest.Permissions!.Select(p => p.Name).ToHashSet();
-        Assert.Equal(4, declared.Count);
+        Assert.Equal(5, declared.Count);
+        Assert.Contains("social.settings.manage", declared);
+        Assert.True(manifest.Permissions!.Single(p => p.Name == SocialPermissions.SettingsManage).BlockedWhileActing);
         Assert.Contains("social.accounts.manage", declared);
         Assert.Contains("social.publish", declared);
         Assert.Contains("social.analytics.read", declared);

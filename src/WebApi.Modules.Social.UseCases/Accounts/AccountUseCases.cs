@@ -17,7 +17,7 @@ public sealed class ListAccountsHandler(IReadRepository<SocialAccount> accounts)
 /// <summary>What the Accounts page needs to gate its Connect buttons.</summary>
 public sealed record GetReadinessQuery : IQuery<Result<ReadinessDto>>;
 
-public sealed class GetReadinessHandler(ILegalEntityReader legal, IOptions<SocialOptions> options, SocialNetworks networks)
+public sealed class GetReadinessHandler(ILegalEntityReader legal, IOptions<SocialOptions> options, SocialNetworks networks, Settings.PlatformApps apps)
     : IQueryHandler<GetReadinessQuery, Result<ReadinessDto>>
 {
     public async ValueTask<Result<ReadinessDto>> Handle(GetReadinessQuery query, CancellationToken ct)
@@ -26,7 +26,7 @@ public sealed class GetReadinessHandler(ILegalEntityReader legal, IOptions<Socia
         var o = options.Value;
         return new ReadinessDto(LegalEntityDto.From(status), status.IsComplete,
             networks.Get(SocialNetworkKeys.Telegram) is not null, networks.Get(SocialNetworkKeys.Facebook) is not null && o.Facebook.Configured,
-            string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl);
+            string.IsNullOrWhiteSpace(o.SiteBaseUrl) ? null : o.SiteBaseUrl, await apps.MailboxSetAsync(ct));
     }
 }
 
