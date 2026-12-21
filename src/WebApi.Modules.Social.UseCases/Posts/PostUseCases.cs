@@ -118,7 +118,7 @@ public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks
 public sealed record DeletePostCommand(Guid Id) : ICommand<Result<PostDto>>;
 
 public sealed class DeletePostHandler(IRepository<SocialPost> posts, IRepository<SocialAccount> accounts, SocialNetworks networks, SocialSecrets secrets,
-    AuditTrail audit, IAccessScopes access, TimeProvider clock) : ICommandHandler<DeletePostCommand, Result<PostDto>>
+    AuditTrail audit, IAccessScopes access, TimeProvider clock, Stats.CommentPurger purger) : ICommandHandler<DeletePostCommand, Result<PostDto>>
 {
     public async ValueTask<Result<PostDto>> Handle(DeletePostCommand command, CancellationToken ct)
     {
@@ -140,6 +140,7 @@ public sealed class DeletePostHandler(IRepository<SocialPost> posts, IRepository
         post.MarkDeleted(clock.GetUtcNow());
         await posts.UpdateAsync(post, ct);
         await audit.RecordAsync(AuditActions.PostDeleted, account.Id, post.Id, $"{post.Network}: story {post.StoryId}", ct);
+        await purger.PurgeAsync(post, "the post was taken down", stopReading: true, ct); // the comments belong to a post that is gone
         return PostDto.From(post, account.DisplayName);
     }
 }

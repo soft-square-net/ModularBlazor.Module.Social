@@ -38,6 +38,8 @@ The module's id, route prefix and database schema are `social`.
 | `social.posts.approve` | The **decision permission** of the approval workflow: whoever holds it in the story's unit (position, shift or grant on the unit) is asked to approve or reject. Granted to people. |
 | `social.workflow.command` | The workflow **identity's** permission: it confirms submissions and sends the decisions. Granted to the workflow service, never to a person (blocked while acting). |
 | `social.embeds.read` | Read the embed address and snippet of a story's YouTube videos (`GET /videos/embeds`): what other modules call to show a video. |
+| `social.stats.read` | Read the numbers (views, likes, shares, comment counts) the networks gave for the posts, and the totals per story. |
+| `social.comments.read` | Read the stored comments of the posts. **They hold the commenters' display names (personal data):** grant it narrowly. |
 | `social.settings.read` | Read the readiness and the Settings page (read-only). |
 | `social.settings.manage` | Change the platform apps' contact mailbox (the Settings page). Blocked while acting. |
 
@@ -64,6 +66,11 @@ The module's id, route prefix and database schema are `social`.
 | `GET /videos`, `GET /videos/{postId}` | publish or analytics.read | the video posts, with upload progress, privacy, audit flag and embed |
 | `POST /videos`, `PUT /videos/{postId}` | `social.publish` | make or change a video draft (changing it takes back an approval) |
 | `GET /videos/embeds?storyId=` | embeds.read, publish or analytics.read | the embeds of the story's videos that are on YouTube |
+| `GET /stats?storyId=` | `social.stats.read` | the totals of a story and the numbers of each of its posts |
+| `GET /stats/posts/{postId}` | `social.stats.read` | the numbers of one post, when they were read, the last error |
+| `POST /stats/posts/{postId}/refresh` | `social.publish` | read the post again at the poller's next pass (budget and backoff still apply) |
+| `GET /stats/posts/{postId}/comments?page=&pageSize=` | `social.comments.read` | one page of the stored comments, newest first (read only) |
+| `DELETE /stats/posts/{postId}/comments` | comments.read or publish | delete the stored comments of a post (the numbers stay) |
 | `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
 | `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
@@ -244,6 +251,41 @@ scheduled (the scheduler, its lease and its retries), cancelled, deleted. What a
 - **Changing a draft** (`PUT /videos/{postId}`): any change to the video's title, file, tags or privacy, like a changed description,
   takes the approval back and a scheduled or approved video returns to a draft. A video that is on YouTube cannot be changed here.
 
+## Numbers and comments (S5)
+
+A hosted **poller** (`MetricsPoller`, every `Social:Stats:PollSeconds`, replicas allowed) visits each tenant and reads back the posts that are due
+(`MetricsRunner`). Each posted post gets one `SocialMetric` row (`post_metrics`: views, likes, shares, comments, `FetchedAt`, and the poller's own
+bookkeeping). A count a network does not give is `null` and the UI says "not given", never 0.
+
+- **Providers.** `ISocialNetwork` has optional members `SupportsStats`, `SupportsComments`, `ReadStatsAsync`, `ReadCommentsAsync` (defaults: not
+  supported). **YouTube** (`videos.list part=statistics`, `commentThreads.list`; no share count) and **Facebook** (one Graph call for reactions,
+  shares and comment totals; `/comments`; views are not read) implement them; **Telegram** does not (the Bot API gives a channel bot no view or
+  reaction counts), so its posts are marked `Unsupported` and not polled. Tests play all of it with fakes.
+- **When.** A post is read about every `FreshMinutes` (15) in its first day, `WeekMinutes` (180) in its first week, `MonthMinutes` (1,440) up to
+  30 days, `OldMinutes` (10,080) after, and not at all after `MaxAgeDays` (90; its last numbers stay). "Read again" (`POST /stats/posts/{id}/refresh`)
+  only moves the post to the front of the poller's list.
+- **Lease and backoff.** A row is claimed under a lease (owner, expiry, `Version` as the concurrency token), so two replicas never read one post.
+  A failed read waits `BackoffBaseMinutes` (10) doubled per failure up to `BackoffMaxMinutes` (360), or what the network asked (`Retry-After`),
+  whichever is longer, and keeps the last numbers. A refused token marks the account "needs reconnect". Six refusals in a row stop the polling of that post.
+- **Rate limits and quota.** Every read is counted in `api_usage` per network and quota day (`QuotaDayOffsetHours`, -8 approximates Google's
+  Pacific midnight). **YouTube:** `Social:Stats:YouTubeDailyUnits` (300) is the most quota units the reads may use for the tenant, at
+  `YouTubeStatsCost` / `YouTubeCommentsCost` (1 each; the documented cost of a `list` call, unverified). When it is used up, posts wait an hour and
+  this is shown in the post's last message, not counted as a failure. Uploads (1,600 units each) are **not** counted here and the project quota is shared
+  by every tenant, so this is a ceiling for the reads, not a guarantee. **Facebook:** `FacebookDailyCalls` (2,000).
+- **Comments** (`post_comments`) are **read only**: nothing in the module replies, and the interface has no such method. Only what the network gives
+  is kept: its display name for the author (or none), the text, when it was written, the id of the comment it answers. No commenter id, picture or
+  profile link is stored or returned. The text is stored without bidirectional **override/embedding** controls (U+202A–202E, U+2066–2069) so a comment
+  cannot reorder the page; Arabic, directional marks and emoji stay, and the pages wrap every name and text in `<bdi>`. Reading is newest first,
+  `MaxCommentPagesPerRun` pages of `CommentPageSize`, and stops at the first page with nothing new.
+- **Retention and takedown.** `CommentRetentionDays` (180; 0 keeps them) deletes comments older than that (audited `comments.pruned`) and they are not
+  stored again. Comments are deleted (audited `comments.purged`) when the **story is unpublished** (`PurgeCommentsOnUnpublish`, default on; the numbers
+  stay and the post is no longer read for comments), when a **post is taken down** from here (and its polling stops), and on a person's request
+  (`DELETE /stats/posts/{id}/comments`).
+- **Event.** `Social:Stats:PublishSnapshots` (default off) announces each fresh read as `social.metrics-snapshot.v1` (post id, story id, network,
+  the four counts, time): totals only, no comment, name or token.
+- **Pages.** *Numbers and comments* (`/social/stats/{storyId}`, also from the Posts page): story totals, a table per post, and a comments list.
+  The settings default (`DefaultSettings`) carries `Social:Stats:*` (no key or secret anywhere).
+
 ## What is stubbed and untested
 
 - **Never run against real Telegram or Facebook.** Request shapes, error-code mapping, limits (Telegram 1024/4096, Facebook 63206) and the Graph version (`v23.0`) are from documentation knowledge and are unverified. Whether Facebook's server-side flow accepts the PKCE parameters is unverified.
@@ -282,6 +324,18 @@ scheduled (the scheduler, its lease and its retries), cancelled, deleted. What a
 - Thumbnails, captions, playlists and scheduling on YouTube's side (`publishAt`) are not done; the module's own schedule sends the upload at its time.
 - The `VideosPage` and the YouTube sign-in pages compile and their texts are checked, but were never opened in a browser; the Unit field takes a
   pasted id (no unit picker).
+- **S5 is tested with fakes only** (no poller run in a host, no real Graph or Data API answer). Everything about the networks' side is from documentation
+  and unverified: the fields (`statistics.*Count` as strings, `commentThreads` and its `order=time`, Graph's `reactions.summary`, `shares.count`,
+  `comments` with `from{name}`, cursors), that Meta returns `from` only with the right permission and often not at all, the permission/scopes needed
+  to read comments (`pages_read_engagement` for Facebook; YouTube's `force-ssl` or `readonly` scope), the quota costs, and the daily reset time. Facebook
+  **views** are not read at all; Telegram has no read-back.
+- **Privacy law is not settled by this change.** Comments are personal data of third parties (a display name and what they wrote). The module keeps them
+  for `CommentRetentionDays`, deletes them on takedown or request, never stores an id, and gates reading behind `social.comments.read`, but whether keeping
+  them is lawful for the operator (legal basis, notice to commenters, how a person's request to delete reaches a comment, the network's own terms on
+  storing its users' content) needs a decision from the operator's legal side. Deleting a comment on the network is not detected: a comment deleted there
+  stays here until its retention ends.
+- The poller loops over tenants at every pass (no per-tenant timers); a crash between the lease and the result leaves the row to the lease's expiry.
+  Counts shown are what the network said at the read, not live. No chart or history of the numbers over time: only the latest row is kept.
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 
 ## Building

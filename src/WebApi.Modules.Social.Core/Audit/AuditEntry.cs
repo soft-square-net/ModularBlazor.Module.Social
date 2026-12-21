@@ -23,6 +23,8 @@ public static class AuditActions
     public const string VideoChanged = "video.changed";
     public const string VideoUploadStarted = "video.upload-started";
     public const string VideoPrivateUntilAudit = "video.private-until-audit";
+    public const string CommentsPurged = "comments.purged";
+    public const string CommentsPruned = "comments.pruned";
     public const string PostSent = "post.sent";
     public const string PostFailed = "post.failed";
     public const string PostDeleted = "post.deleted";

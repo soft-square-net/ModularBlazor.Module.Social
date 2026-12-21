@@ -41,6 +41,9 @@ public static class ServiceConfigs
         services.AddScoped<WorkflowEventGuard>();
         services.AddScoped<WorkflowApproversGuard>();
         services.AddScoped<UseCases.Scheduling.ScheduledPostRunner>();
+        services.AddScoped<UseCases.Stats.MetricsRunner>();
+        services.AddScoped<UseCases.Stats.UsageBudget>();
+        services.AddScoped<UseCases.Stats.CommentPurger>();
 
         // Content's story events (the same types are the manifest's Subscriptions).
         foreach (var type in UseCases.Events.SocialEvents.Subscriptions)

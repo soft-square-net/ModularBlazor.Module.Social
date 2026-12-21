@@ -111,6 +111,10 @@
                     {
                       <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@post.ExternalUrl" target="_blank" rel="noopener noreferrer">@L["Open"]</a>
                     }
+                    @if (post.State == "Posted" && Permissions.Has("social.stats.read"))
+                    {
+                      <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@("social/stats/" + Uri.EscapeDataString(post.StoryId))">@L["Numbers"]</a>
+                    }
                     @if (CanPublish && post.State == "Failed")
                     {
                       <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@("social/post-now/" + Uri.EscapeDataString(post.StoryId) + "?culture=" + Uri.EscapeDataString(post.Culture))">@L["Try again"]</a>

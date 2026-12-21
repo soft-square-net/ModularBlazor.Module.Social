@@ -22,6 +22,7 @@ public sealed class SocialOptions
     public TelegramOptions Telegram { get; set; } = new();
     public FacebookOptions Facebook { get; set; } = new();
     public YouTubeOptions YouTube { get; set; } = new();
+    public StatsOptions Stats { get; set; } = new();
     public ApprovalOptions Approval { get; set; } = new();
     public UtmOptions Utm { get; set; } = new();
     public SchedulerOptions Scheduler { get; set; } = new();
@@ -96,6 +97,50 @@ public sealed class YouTubeOptions
     public string SourceHosts { get; set; } = "";
 
     public bool Configured => ClientId.Length > 0 && ClientSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+/// <summary>The read-back of numbers and comments (S5): how often, how much, and for how long.</summary>
+public sealed class StatsOptions
+{
+    /// <summary>Whether this replica runs the stats poller.</summary>
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 60;
+    public int LeaseSeconds { get; set; } = 300;
+    public int BatchSize { get; set; } = 10;
+    /// <summary>A post older than this is not polled any more (its numbers stay as last read).</summary>
+    public int MaxAgeDays { get; set; } = 90;
+    /// <summary>Minutes between two reads of a post, by its age: under a day, under a week, under 30 days, older.</summary>
+    public int FreshMinutes { get; set; } = 15;
+    public int WeekMinutes { get; set; } = 180;
+    public int MonthMinutes { get; set; } = 1440;
+    public int OldMinutes { get; set; } = 10080;
+    /// <summary>After a failed read the wait is this many minutes times 2 to the power of the failures, up to the maximum.</summary>
+    public int BackoffBaseMinutes { get; set; } = 10;
+    public int BackoffMaxMinutes { get; set; } = 360;
+
+    public bool ReadComments { get; set; } = true;
+    public int CommentPageSize { get; set; } = 50;
+    /// <summary>Pages of comments one read of a post may fetch (newest first; it stops at the first page that holds nothing new).</summary>
+    public int MaxCommentPagesPerRun { get; set; } = 2;
+    /// <summary>Comments older than this many days (by when they were written) are deleted. 0: kept until the post's takedown.</summary>
+    public int CommentRetentionDays { get; set; } = 180;
+    /// <summary>When a story is unpublished, delete the comments read for its posts (the numbers stay).</summary>
+    public bool PurgeCommentsOnUnpublish { get; set; } = true;
+
+    /// <summary>Announce each fresh read as the integration event <c>social.metrics-snapshot.v1</c> (totals only, no personal data).</summary>
+    public bool PublishSnapshots { get; set; }
+
+    /// <summary>
+    /// The most quota units the poller may spend on YouTube in one quota day for this tenant. The Data API's project quota is shared by
+    /// every tenant and by uploads (1,600 units each), so this is a ceiling for the reads, not a guarantee. Unverified costs: see the README.
+    /// </summary>
+    public int YouTubeDailyUnits { get; set; } = 300;
+    public int YouTubeStatsCost { get; set; } = 1;
+    public int YouTubeCommentsCost { get; set; } = 1;
+    /// <summary>The most Graph calls the poller may make for Facebook in one day, for this tenant.</summary>
+    public int FacebookDailyCalls { get; set; } = 2000;
+    /// <summary>YouTube's quota resets at midnight Pacific time; this shifts UTC to approximate it (-8 is Pacific standard time).</summary>
+    public int QuotaDayOffsetHours { get; set; } = -8;
 }
 
 public sealed class ApprovalOptions

@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Approval;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
+using soft.square.net.WebApi.Modules.Social.Core.Stats;
 
 namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Config;
 
@@ -89,6 +90,50 @@ public sealed class PostVideoConfiguration : IEntityTypeConfiguration<PostVideo>
         video.Ignore(v => v.PrivateUntilAudit);
         video.Ignore(v => v.Signature);
         video.HasIndex(v => new { v.TenantId, v.VideoId });
+    }
+}
+
+public sealed class SocialMetricConfiguration : IEntityTypeConfiguration<SocialMetric>
+{
+    public void Configure(EntityTypeBuilder<SocialMetric> m)
+    {
+        m.ToTable("post_metrics");
+        m.Property(x => x.Id).ValueGeneratedNever();
+        m.Property(x => x.Network).HasMaxLength(32);
+        m.Property(x => x.LeaseOwner).HasMaxLength(200);
+        m.Property(x => x.LastError).HasMaxLength(SocialMetric.ErrorLength);
+        m.Property(x => x.Version).IsConcurrencyToken();
+        m.HasIndex(x => new { x.TenantId, x.PostId }).IsUnique();
+        m.HasIndex(x => new { x.TenantId, x.NextFetchAt });
+    }
+}
+
+public sealed class SocialCommentConfiguration : IEntityTypeConfiguration<SocialComment>
+{
+    public void Configure(EntityTypeBuilder<SocialComment> c)
+    {
+        c.ToTable("post_comments");
+        c.Property(x => x.Id).ValueGeneratedNever();
+        c.Property(x => x.Network).HasMaxLength(32);
+        c.Property(x => x.ExternalId).HasMaxLength(SocialComment.ExternalIdLength);
+        c.Property(x => x.ParentExternalId).HasMaxLength(SocialComment.ExternalIdLength);
+        c.Property(x => x.AuthorName).HasMaxLength(SocialComment.AuthorLength);
+        c.Property(x => x.Text).HasMaxLength(SocialComment.TextLength);
+        c.HasIndex(x => new { x.TenantId, x.PostId, x.ExternalId }).IsUnique();
+        c.HasIndex(x => new { x.TenantId, x.PostedAt });
+    }
+}
+
+public sealed class ApiUsageConfiguration : IEntityTypeConfiguration<ApiUsage>
+{
+    public void Configure(EntityTypeBuilder<ApiUsage> u)
+    {
+        u.ToTable("api_usage");
+        u.Property(x => x.Id).ValueGeneratedNever();
+        u.Property(x => x.Network).HasMaxLength(32);
+        u.Property(x => x.Day).HasMaxLength(10);
+        u.Property(x => x.Version).IsConcurrencyToken();
+        u.HasIndex(x => new { x.TenantId, x.Network, x.Day }).IsUnique();
     }
 }
 

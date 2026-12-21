@@ -86,6 +86,15 @@ video id on the post, announces `social.video-published.v1` and, if YouTube kept
 asked for, audits `video.private-until-audit` (the UI shows the audit limit in advance through `YouTubeApiAudited`). Embeds are read
 with `GET /videos/embeds?storyId=` or the event. See the README ("YouTube (S4)") for settings, flows and what is not verified.
 
+## Numbers and comments
+
+`ISocialNetwork` has optional read-back members (`SupportsStats`, `SupportsComments`, `ReadStatsAsync`, `ReadCommentsAsync`; default: not
+supported). The `MetricsPoller` hosted service calls `MetricsRunner` per tenant: it claims a `SocialMetric` row under a lease, checks the network's
+daily budget (`UsageBudget`, rows in `api_usage`), reveals the token for the one call, stores the numbers and (read only) the new comments, and
+schedules the next read by the post's age or backs off after a failure. Comments keep only the display name the network gives, are cleaned of
+bidirectional overrides, and are deleted by retention, on unpublish, on takedown and on request. See the README ("Numbers and comments (S5)") for
+the settings, the quota handling, the optional `social.metrics-snapshot.v1` event and what is not verified.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

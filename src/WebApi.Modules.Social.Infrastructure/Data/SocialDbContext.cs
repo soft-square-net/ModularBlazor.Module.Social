@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Approval;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
+using soft.square.net.WebApi.Modules.Social.Core.Stats;
 using soft.square.net.WebApi.Modules.Social.Core.Rules;
 
 namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
@@ -27,6 +28,9 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
     public DbSet<SocialAccount> Accounts => Set<SocialAccount>();
     public DbSet<SocialPost> Posts => Set<SocialPost>();
     public DbSet<PostVideo> Videos => Set<PostVideo>();
+    public DbSet<SocialMetric> Metrics => Set<SocialMetric>();
+    public DbSet<SocialComment> Comments => Set<SocialComment>();
+    public DbSet<ApiUsage> ApiUsages => Set<ApiUsage>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
     public DbSet<AppliedCommand> AppliedCommands => Set<AppliedCommand>();

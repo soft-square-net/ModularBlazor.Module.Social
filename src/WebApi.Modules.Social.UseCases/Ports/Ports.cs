@@ -107,6 +107,12 @@ public interface IYouTubeClient
     Task<NetworkOutcome<YouTubeUploaded>> UploadAsync(YouTubeUpload upload, CancellationToken ct);
 
     Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string videoId, CancellationToken ct);
+
+    /// <summary>The video's counts (videos.list part=statistics). YouTube has no share count: <c>Shares</c> is null.</summary>
+    Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string videoId, CancellationToken ct);
+
+    /// <summary>One page of top-level comments, newest first (commentThreads.list).</summary>
+    Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string refreshToken, string videoId, string? cursor, int max, CancellationToken ct);
 }
 
 /// <summary>

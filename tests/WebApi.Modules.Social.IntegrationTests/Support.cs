@@ -68,6 +68,16 @@ public sealed class FakeNetwork(string key) : ISocialNetwork
     public Task<NetworkOutcome<ConnectedTarget>> ConnectAsync(ConnectRequest request, CancellationToken ct) { Connects++; return Task.FromResult(OnConnect(request)); }
     public Task<NetworkOutcome<PublishedItem>> PublishAsync(PublishRequest request, CancellationToken ct) { Publishes++; Published.Add(request); return Task.FromResult(OnPublish()); }
     public Task<NetworkOutcome<bool>> DeleteAsync(DeleteRequest request, CancellationToken ct) { Deletes++; return Task.FromResult(NetworkOutcome<bool>.Success(true)); }
+
+    // The read-back (S5): off until a test turns it on, like a network that gives nothing (Telegram's Bot API).
+    public bool SupportsStats { get; set; }
+    public bool SupportsComments { get; set; }
+    public int StatsReads, CommentReads;
+    public List<string> StatsTokens { get; } = [];
+    public Func<StatsRequest, NetworkOutcome<PostStats>> OnStats { get; set; } = _ => NetworkOutcome<PostStats>.Success(new PostStats(100, 10, 2, 3));
+    public Func<CommentsRequest, NetworkOutcome<CommentBatch>> OnComments { get; set; } = _ => NetworkOutcome<CommentBatch>.Success(new CommentBatch([], null));
+    public Task<NetworkOutcome<PostStats>> ReadStatsAsync(StatsRequest request, CancellationToken ct) { StatsReads++; StatsTokens.Add(request.Credential); return Task.FromResult(OnStats(request)); }
+    public Task<NetworkOutcome<CommentBatch>> ReadCommentsAsync(CommentsRequest request, CancellationToken ct) { CommentReads++; return Task.FromResult(OnComments(request)); }
 }
 
 public sealed class FakeStories : IPublishedStorySource
@@ -123,6 +133,22 @@ public sealed class FakeYouTubeClient : IYouTubeClient
     public List<string> Descriptions { get; } = [];
     public List<string> TokensSeen { get; } = [];
     public string? DeletedVideo;
+    public int StatsReads, CommentReads;
+    public PostStats Stats { get; set; } = new(1200, 80, null, 6);
+    public NetworkError? StatsError { get; set; }
+    public List<NetworkComment> CommentList { get; } = [];
+    public Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string videoId, CancellationToken ct)
+    {
+        StatsReads++; TokensSeen.Add(refreshToken);
+        return Task.FromResult(StatsError is { } e ? NetworkOutcome<PostStats>.Fail(e.Kind, e.Message, e.RetryAfter) : NetworkOutcome<PostStats>.Success(Stats));
+    }
+    public Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string refreshToken, string videoId, string? cursor, int max, CancellationToken ct)
+    {
+        CommentReads++;
+        var skip = cursor is null ? 0 : int.Parse(cursor);
+        var page = CommentList.Skip(skip).Take(max).ToList();
+        return Task.FromResult(NetworkOutcome<CommentBatch>.Success(new CommentBatch(page, skip + max < CommentList.Count ? (skip + max).ToString() : null)));
+    }
     private readonly Dictionary<string, long> _sessions = [];
 
     public Task<NetworkOutcome<YouTubeChannel>> GetChannelAsync(string refreshToken, CancellationToken ct)
@@ -257,6 +283,9 @@ public sealed class Harness : IDisposable
     public EfRepository<SocialDbContext, SocialRule> Rules { get; }
     public EfRepository<SocialDbContext, OAuthState> States { get; }
     public EfRepository<SocialDbContext, PostVideo> Videos { get; }
+    public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.Stats.SocialMetric> Metrics { get; }
+    public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.Stats.SocialComment> Comments { get; }
+    public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.Stats.ApiUsage> Usage { get; }
     public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.PlatformSettings> SettingsRepo { get; }
     public PlatformApps Apps { get; }
     public SocialSecrets Secrets { get; }
@@ -275,7 +304,7 @@ public sealed class Harness : IDisposable
             .Returns(call => Approvers.Contains((string)call[0]));
         Identities.ClientIdOf("social").Returns(Engine);
         Context = _db.For(Tenant);
-        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); Videos = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
+        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); Videos = new(Context); Metrics = new(Context); Comments = new(Context); Usage = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
@@ -301,7 +330,7 @@ public sealed class Harness : IDisposable
     public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock, Videos, Events);
     public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
     public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
-    public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance);
+    public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance, Purger);
     public ScheduledPostRunner Runner => new(Posts, Accounts, Networks, Sender, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduledPostRunner>.Instance);
     public SendPostHandler SendPost() => new(Guard, Sender, Access);
     public SchedulePostHandler SchedulePost() => new(Guard, Posts, AuditTrail, Access, Clock);
@@ -309,7 +338,7 @@ public sealed class Harness : IDisposable
     public CreateRuleHandler CreateRule() => new(Rules, Accounts, AuditTrail, Access, Clock);
     public UpdateRuleHandler UpdateRule() => new(Rules, Accounts, AuditTrail, Clock);
     public DeleteRuleHandler DeleteRule() => new(Rules, AuditTrail);
-    public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock);
+    public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock, Purger);
     public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock);
     public GetSettingsHandler GetSettings() => new(Apps, Legal);
@@ -324,6 +353,15 @@ public sealed class Harness : IDisposable
     public ListEmbedsHandler ListEmbeds() => new(Posts, Videos, Options);
     public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Access, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.CommentPurger Purger => new(Comments, Metrics, AuditTrail);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.UsageBudget Budget => new(Usage, Options, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner Metric => new(Metrics, Posts, Accounts, Comments, Networks, Secrets, Budget, AuditTrail, Events, Options, Clock,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<soft.square.net.WebApi.Modules.Social.UseCases.Stats.MetricsRunner>.Instance);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.GetStoryStatsHandler StoryStats() => new(Posts, Metrics, Comments, Accounts, Networks);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.GetPostStatsHandler PostStats() => new(Posts, Metrics, Comments, Accounts, Networks);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.RefreshStatsHandler RefreshStats() => new(Posts, Metrics, Comments, Accounts, Networks, Access, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.ListCommentsHandler ListComments() => new(Posts, Comments, Options);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Stats.PurgeCommentsHandler PurgeComments() => new(Posts, Purger, Access);
     public DisconnectAccountHandler Disconnect() => new(Accounts, Secrets, AuditTrail, Clock);
 
     /// <summary>A connected YouTube channel, made through the real connector (the refresh token goes to the vault).</summary>

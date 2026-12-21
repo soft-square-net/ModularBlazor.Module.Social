@@ -1,0 +1,188 @@
+@page "/social/stats"
+@page "/social/stats/{StoryId}"
+@inherits SocialPageBase
+
+@*
+  The numbers the networks gave back for a story's posts (views, likes, shares, comments, and when they were read), a small
+  total for the story, and the comments of a post. Comments are only read: there is no way to answer here. A count a network
+  does not give shows "not given", never 0. Right to left, bdi around every name and text from a network.
+*@
+
+<PageHeader Title="@L["Numbers and comments"]" />
+
+<div class="mud-container social-page">
+  <header class="social-header">
+    <p class="mud-typography mud-typography-body1 social-muted">@L["What each network says about the posts of a story, read back every so often."]</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <div class="social-actions">
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="social-st-story">@L["Story id"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="social-st-story" class="mud-input-slot" dir="ltr" @bind="_story" @bind:event="oninput" />
+        </div>
+      </div>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(_story))">@L["Show"]</button>
+    </div>
+  </section>
+
+  @if (_stats is { Posts: 0 })
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["This story has no posts on a network yet."]</p>
+  }
+  else if (_stats is not null)
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Totals of the story"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">@L["The sum of what the networks gave; a network that does not give a count adds nothing."]</p>
+      <div class="social-totals">
+        <span>@L["Views"]: <strong>@_stats.Views.ToString("N0")</strong></span>
+        <span>@L["Likes"]: <strong>@_stats.Likes.ToString("N0")</strong></span>
+        <span>@L["Shares"]: <strong>@_stats.Shares.ToString("N0")</strong></span>
+        <span>@L["Comments"]: <strong>@_stats.Comments.ToString("N0")</strong></span>
+      </div>
+      @if (_stats.OldestFetch is not null)
+      {
+        <p class="mud-typography mud-typography-caption social-muted">@L["Oldest reading"]: @When(_stats.OldestFetch)</p>
+      }
+    </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <div class="social-table-scroll">
+        <table class="social-table">
+          <thead>
+            <tr><th>@L["Account"]</th><th>@L["Views"]</th><th>@L["Likes"]</th><th>@L["Shares"]</th><th>@L["Comments"]</th><th>@L["Read at"]</th><th></th></tr>
+          </thead>
+          <tbody>
+            @foreach (var item in _stats.Items)
+            {
+              <tr>
+                <td>@NetworkName(item.Network)<br /><bdi>@item.AccountName</bdi></td>
+                <td>@Count(item.Views)</td>
+                <td>@Count(item.Likes)</td>
+                <td>@Count(item.Shares)</td>
+                <td>@Count(item.Comments)@if (item.StoredComments > 0) { <span class="social-muted"> (@item.StoredComments)</span> }</td>
+                <td>
+                  @if (item.Unsupported)
+                  {
+                    <span class="social-muted">@L["This network gives no numbers for a post."]</span>
+                  }
+                  else if (item.FetchedAt is null)
+                  {
+                    <span class="social-muted">@L["Not read yet."]</span>
+                  }
+                  else
+                  {
+                    @When(item.FetchedAt)
+                  }
+                  @if (item.LastError is not null && !item.Unsupported)
+                  {
+                    <div class="mud-typography mud-typography-caption social-warn"><bdi>@item.LastError</bdi></div>
+                  }
+                </td>
+                <td>
+                  <span class="social-row-actions">
+                    @if (item.ExternalUrl is not null)
+                    {
+                      <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@item.ExternalUrl" target="_blank" rel="noopener noreferrer">@L["Open"]</a>
+                    }
+                    @if (CanPublish && !item.Unsupported)
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => RefreshAsync(item)" disabled="@Busy">@L["Read again"]</button>
+                    }
+                    @if (CanReadComments && item.CommentsSupported)
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenCommentsAsync(item)" disabled="@Busy">@L["Comments"]</button>
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (_comments is not null && _openPost is not null)
+  {
+    <section class="mud-paper mud-elevation-1 social-card" dir="auto">
+      <h2 class="mud-typography mud-typography-h6">@L["Comments"] (@_comments.Total)</h2>
+      <p class="mud-typography mud-typography-caption social-muted">@L["Comments are only read here. The author is shown as the network names them."]</p>
+      @if (_comments.Items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 social-muted">@L["No comments were read."]</p>
+      }
+      @foreach (var c in _comments.Items)
+      {
+        <div class="social-comment @(c.ParentExternalId is null ? "" : "social-comment-reply")">
+          <div class="mud-typography mud-typography-caption social-muted"><bdi>@(c.AuthorName ?? L["Name not given"])</bdi> · @When(c.PostedAt)</div>
+          <div dir="auto"><bdi>@c.Text</bdi></div>
+        </div>
+      }
+      <div class="social-actions">
+        @if (_comments.Page > 1)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => PageAsync(_comments.Page - 1)" disabled="@Busy">@L["Newer"]</button>
+        }
+        @if (_comments.Page * _comments.PageSize < _comments.Total)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => PageAsync(_comments.Page + 1)" disabled="@Busy">@L["Older"]</button>
+        }
+        @if (CanPublish && _comments.Total > 0)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="PurgeAsync" disabled="@Busy">@L["Delete these comments"]</button>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  [Parameter] public string? StoryId { get; set; }
+
+  private string _story = "";
+  private StoryStatsDto? _stats;
+  private CommentPage? _comments;
+  private PostStatsDto? _openPost;
+
+  private bool CanReadComments => Permissions.Has("social.comments.read");
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (!string.IsNullOrWhiteSpace(StoryId) && StoryId != _story)
+    {
+      _story = Uri.UnescapeDataString(StoryId);
+      await LoadAsync();
+    }
+  }
+
+  private string Count(long? value) => value is null ? L["not given"].Value : value.Value.ToString("N0");
+
+  private async Task LoadAsync()
+  {
+    _comments = null; _openPost = null;
+    await RunAsync(async () => _stats = await Api.GetStoryStatsAsync(_story.Trim()), toast: false);
+  }
+
+  private async Task RefreshAsync(PostStatsDto item) =>
+    await RunAsync(async () => { await Api.RefreshPostStatsAsync(item.PostId); }, async () => await MudTail.ToastAsync(L["It will be read again soon."], "info"));
+
+  private async Task OpenCommentsAsync(PostStatsDto item)
+  {
+    _openPost = item;
+    await PageAsync(1);
+  }
+
+  private async Task PageAsync(int page) =>
+    await RunAsync(async () => _comments = await Api.ListPostCommentsAsync(_openPost!.PostId, page, 20), toast: false);
+
+  private async Task PurgeAsync() =>
+    await RunAsync(async () => { await Api.PurgePostCommentsAsync(_openPost!.PostId); }, async () => { await LoadAsync(); });
+}

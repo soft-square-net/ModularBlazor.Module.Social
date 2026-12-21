@@ -196,6 +196,8 @@ public class YouTubeNetworkTests
         public Task<NetworkOutcome<YouTubeChannel>> GetChannelAsync(string refreshToken, CancellationToken ct) => throw new NotSupportedException();
         public Task<NetworkOutcome<YouTubeUploaded>> UploadAsync(YouTubeUpload upload, CancellationToken ct) => throw new NotSupportedException();
         public Task<NetworkOutcome<bool>> DeleteAsync(string refreshToken, string videoId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string videoId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string refreshToken, string videoId, string? cursor, int max, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class NoSource : IVideoSource

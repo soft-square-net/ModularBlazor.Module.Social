@@ -45,6 +45,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IVideoSource, HttpVideoSource>();
 
         services.AddHostedService<Scheduling.SocialScheduler>();
+        services.AddHostedService<Scheduling.MetricsPoller>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<SocialGateway>();

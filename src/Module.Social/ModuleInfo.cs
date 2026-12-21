@@ -16,6 +16,8 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
     Permissions = new[] { "social.publish" })]
 [assembly: MenuLink("videos", "YouTube videos", "social/videos", Parent = "social", Icon = "video", Order = 22,
     Permissions = new[] { "social.publish", "social.analytics.read" })]
+[assembly: MenuLink("stats", "Numbers and comments", "social/stats", Parent = "social", Icon = "bar-chart", Order = 24,
+    Permissions = new[] { "social.stats.read", "social.comments.read" })]
 [assembly: MenuLink("rules", "Posting rules", "social/rules", Parent = "social", Icon = "filter", Order = 25,
     Permissions = new[] { "social.rules.manage" })]
 [assembly: MenuLink("accounts", "Accounts", "social/accounts", Parent = "social", Icon = "link", Order = 30,

@@ -68,6 +68,47 @@ public sealed class FacebookNetwork(IHttpClientFactory clients, IOptions<SocialO
         return success ? NetworkOutcome<bool>.Success(true) : NetworkOutcome<bool>.Fail(NetworkErrorKind.Rejected, "Facebook did not delete the post.");
     }
 
+    public bool SupportsStats => true;
+    public bool SupportsComments => true;
+
+    /// <summary>
+    /// Reactions, shares and comment totals of a Page post from one Graph call (<c>summary(true).limit(0)</c> asks for the count only).
+    /// Views are not read (they need the Page's insights and another permission), so they stay null.
+    /// </summary>
+    public async Task<NetworkOutcome<PostStats>> ReadStatsAsync(StatsRequest request, CancellationToken ct)
+    {
+        var call = await CallAsync(HttpMethod.Get, request.Credential, Uri.EscapeDataString(request.ExternalId) + "?fields=shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", null, ct);
+        if (!call.Ok) return NetworkOutcome<PostStats>.Fail(call.Error!.Kind, call.Error.Message, call.Error.RetryAfter);
+        var root = call.Value!.RootElement;
+        return NetworkOutcome<PostStats>.Success(new PostStats(null, Total(root, "reactions"), NetworkHttp.Child(root, "shares") is { } s && s.TryGetProperty("count", out var c) && c.TryGetInt64(out var n) ? n : 0, Total(root, "comments")));
+    }
+
+    private static long? Total(JsonElement root, string field) =>
+        NetworkHttp.Child(NetworkHttp.Child(root, field), "summary") is { } sum && sum.TryGetProperty("total_count", out var t) && t.TryGetInt64(out var n) ? n : null;
+
+    /// <summary>One page of the post's comments, newest first. Only the commenter's name is read (Meta often leaves it out).</summary>
+    public async Task<NetworkOutcome<CommentBatch>> ReadCommentsAsync(CommentsRequest request, CancellationToken ct)
+    {
+        var path = Uri.EscapeDataString(request.ExternalId) + $"/comments?fields=id,message,created_time,parent{{id}},from{{name}}&order=reverse_chronological&limit={Math.Clamp(request.Max, 1, 100)}"
+                   + (request.Cursor is { Length: > 0 } ? "&after=" + Uri.EscapeDataString(request.Cursor) : "");
+        var call = await CallAsync(HttpMethod.Get, request.Credential, path, null, ct);
+        if (!call.Ok) return NetworkOutcome<CommentBatch>.Fail(call.Error!.Kind, call.Error.Message, call.Error.RetryAfter);
+        var root = call.Value!.RootElement;
+        var list = new List<NetworkComment>();
+        if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+            foreach (var item in data.EnumerateArray())
+            {
+                var id = NetworkHttp.String(item, "id");
+                var message = NetworkHttp.String(item, "message");
+                if (id is null || string.IsNullOrWhiteSpace(message)) continue;
+                var when = DateTimeOffset.TryParse(NetworkHttp.String(item, "created_time"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow;
+                list.Add(new NetworkComment(id, NetworkHttp.String(NetworkHttp.Child(item, "from"), "name"), message, when, NetworkHttp.String(NetworkHttp.Child(item, "parent"), "id")));
+            }
+        var next = NetworkHttp.String(NetworkHttp.Child(NetworkHttp.Child(root, "paging"), "cursors"), "after");
+        var hasNext = NetworkHttp.Child(root, "paging") is { } p && p.TryGetProperty("next", out _);
+        return NetworkOutcome<CommentBatch>.Success(new CommentBatch(list, hasNext ? next : null));
+    }
+
     private async Task<NetworkOutcome<JsonDocument>> CallAsync(HttpMethod method, string token, string path, Dictionary<string, string>? form, CancellationToken ct)
     {
         var o = options.Value.Facebook;

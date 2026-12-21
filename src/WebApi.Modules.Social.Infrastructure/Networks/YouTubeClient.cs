@@ -53,6 +53,59 @@ public sealed class YouTubeClient(IHttpClientFactory clients, IOptions<SocialOpt
         return (Failure(call.Value, refreshToken, access.Value!) ?? NetworkOutcome<JsonDocument>.Fail(NetworkErrorKind.Rejected, "YouTube did not delete the video.")).As<bool>();
     }
 
+    public async Task<NetworkOutcome<PostStats>> GetStatsAsync(string refreshToken, string videoId, CancellationToken ct)
+    {
+        if (!YouTubeEmbed.IsVideoId(videoId)) return NetworkOutcome<PostStats>.Fail(NetworkErrorKind.Rejected, "That is not a YouTube video id.");
+        var access = await AccessTokenAsync(refreshToken, ct);
+        if (!access.Ok) return access.As<PostStats, string>();
+        var o = options.Value.YouTube;
+        var call = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{o.ApiBaseUrl.TrimEnd('/')}/videos?part=statistics&id={Uri.EscapeDataString(videoId)}"), access.Value!, ct);
+        if (!call.Ok) return call.As<PostStats, Raw>();
+        var failed = Failure(call.Value, refreshToken, access.Value!);
+        if (failed is not null) return failed.As<PostStats>();
+        var items = call.Value.Json?.RootElement.TryGetProperty("items", out var list) == true && list.ValueKind == JsonValueKind.Array ? list : default;
+        if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
+            return NetworkOutcome<PostStats>.Fail(NetworkErrorKind.Rejected, "YouTube has no such video (deleted, or private to another account).");
+        var stats = NetworkHttp.Child(items[0], "statistics");
+        // YouTube sends the counts as strings and leaves out the ones the owner hides; it has no share count.
+        return NetworkOutcome<PostStats>.Success(new PostStats(Count(stats, "viewCount"), Count(stats, "likeCount"), null, Count(stats, "commentCount")));
+    }
+
+    public async Task<NetworkOutcome<CommentBatch>> ListCommentsAsync(string refreshToken, string videoId, string? cursor, int max, CancellationToken ct)
+    {
+        if (!YouTubeEmbed.IsVideoId(videoId)) return NetworkOutcome<CommentBatch>.Fail(NetworkErrorKind.Rejected, "That is not a YouTube video id.");
+        var access = await AccessTokenAsync(refreshToken, ct);
+        if (!access.Ok) return access.As<CommentBatch, string>();
+        var o = options.Value.YouTube;
+        var url = $"{o.ApiBaseUrl.TrimEnd('/')}/commentThreads?part=snippet&order=time&textFormat=plainText&maxResults={Math.Clamp(max, 1, 100)}&videoId={Uri.EscapeDataString(videoId)}"
+                  + (cursor is { Length: > 0 } ? "&pageToken=" + Uri.EscapeDataString(cursor) : "");
+        var call = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), access.Value!, ct);
+        if (!call.Ok) return call.As<CommentBatch, Raw>();
+        var failed = Failure(call.Value, refreshToken, access.Value!);
+        if (failed is not null) return failed.As<CommentBatch>();
+        var root = call.Value.Json!.RootElement;
+        var comments = new List<NetworkComment>();
+        if (root.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+            foreach (var thread in items.EnumerateArray())
+            {
+                var top = NetworkHttp.Child(NetworkHttp.Child(NetworkHttp.Child(thread, "snippet"), "topLevelComment"), "snippet");
+                var id = NetworkHttp.String(NetworkHttp.Child(NetworkHttp.Child(thread, "snippet"), "topLevelComment"), "id") ?? NetworkHttp.String(thread, "id");
+                var text = NetworkHttp.String(top, "textDisplay");
+                if (id is null || text is null) continue;
+                // Only the display name is read: the author's channel id, picture and url in the answer are ignored.
+                var when = DateTimeOffset.TryParse(NetworkHttp.String(top, "publishedAt"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow;
+                comments.Add(new NetworkComment(id, NetworkHttp.String(top, "authorDisplayName"), text, when));
+            }
+        return NetworkOutcome<CommentBatch>.Success(new CommentBatch(comments, NetworkHttp.String(root, "nextPageToken")));
+    }
+
+    private static long? Count(JsonElement? stats, string name)
+    {
+        if (stats is not { ValueKind: JsonValueKind.Object } s || !s.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)) return n;
+        return v.ValueKind == JsonValueKind.String && long.TryParse(v.GetString(), out var m) ? m : null;
+    }
+
     public async Task<NetworkOutcome<YouTubeUploaded>> UploadAsync(YouTubeUpload upload, CancellationToken ct)
     {
         var o = options.Value.YouTube;

@@ -834,6 +834,182 @@
         }
       }
     },
+    "/api/social/stats": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "The numbers of a story's posts, with totals.",
+        "operationId": "Social_GetStoryStats",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "The numbers of one post.",
+        "operationId": "Social_GetPostStats",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}/refresh": {
+      "post": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Read the numbers of a post again soon.",
+        "operationId": "Social_RefreshPostStats",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}/comments": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "One page of a post's comments.",
+        "operationId": "Social_ListPostComments",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Delete the stored comments of a post.",
+        "operationId": "Social_PurgePostComments",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/rules": {
       "get": {
         "tags": [
@@ -1007,6 +1183,83 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CommentDto": {
+        "required": [
+          "id",
+          "postId",
+          "network",
+          "externalId",
+          "parentExternalId",
+          "authorName",
+          "text",
+          "postedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "parentExternalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "postedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CommentPage": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1284,6 +1537,42 @@
           }
         }
       },
+      "NetworkTotalDto": {
+        "required": [
+          "network",
+          "posts",
+          "views",
+          "likes",
+          "shares",
+          "comments"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "posts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PostDto": {
         "required": [
           "id",
@@ -1521,6 +1810,121 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PostStatsDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "network",
+          "accountName",
+          "externalUrl",
+          "postedAt",
+          "views",
+          "likes",
+          "shares",
+          "comments",
+          "storedComments",
+          "fetchedAt",
+          "nextFetchAt",
+          "failedAttempts",
+          "lastError",
+          "unsupported",
+          "commentsSupported"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "views": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "likes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "shares": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "comments": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "storedComments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fetchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nextFetchAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failedAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unsupported": {
+            "type": "boolean"
+          },
+          "commentsSupported": {
+            "type": "boolean"
           }
         }
       },
@@ -1849,6 +2253,64 @@
           },
           "unitRule": {
             "type": "string"
+          }
+        }
+      },
+      "StoryStatsDto": {
+        "required": [
+          "storyId",
+          "posts",
+          "views",
+          "likes",
+          "shares",
+          "comments",
+          "oldestFetch",
+          "byNetwork",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "posts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "oldestFetch": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "byNetwork": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkTotalDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostStatsDto"
+            }
           }
         }
       },
@@ -2243,6 +2705,9 @@
     },
     {
       "name": "Videos"
+    },
+    {
+      "name": "Stats"
     },
     {
       "name": "Rules"

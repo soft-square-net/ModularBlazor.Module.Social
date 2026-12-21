@@ -46,4 +46,9 @@ public sealed class YouTubeNetwork(IYouTubeClient client, IVideoSource source) :
     }
 
     public Task<NetworkOutcome<bool>> DeleteAsync(DeleteRequest request, CancellationToken ct) => client.DeleteAsync(request.Credential, request.ExternalId, ct);
+
+    public bool SupportsStats => true;
+    public bool SupportsComments => true;
+    public Task<NetworkOutcome<PostStats>> ReadStatsAsync(StatsRequest request, CancellationToken ct) => client.GetStatsAsync(request.Credential, request.ExternalId, ct);
+    public Task<NetworkOutcome<CommentBatch>> ReadCommentsAsync(CommentsRequest request, CancellationToken ct) => client.ListCommentsAsync(request.Credential, request.ExternalId, request.Cursor, request.Max, ct);
 }

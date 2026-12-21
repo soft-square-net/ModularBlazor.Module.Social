@@ -35,7 +35,7 @@ public sealed record StoryEventData(string? PublicId, int Version, string? PostK
 /// A version older than one already applied to a post is dropped (the version only grows).
 /// </summary>
 public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepository<SocialAccount> accounts, IRepository<SocialPost> posts, SocialNetworks networks,
-    IPublishedStorySource stories, ApprovalSubmitter submitter, AuditTrail audit, IOptions<SocialOptions> options, TimeProvider clock, ILogger<StoryEventsService> log)
+    IPublishedStorySource stories, ApprovalSubmitter submitter, AuditTrail audit, IOptions<SocialOptions> options, TimeProvider clock, ILogger<StoryEventsService> log, Stats.CommentPurger purger)
 {
     public async Task<int> PublishedAsync(StoryEventData data, CancellationToken ct)
     {
@@ -87,7 +87,11 @@ public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepositor
             if (!post.NoteStoryEvent(kind, data.Version, clock.GetUtcNow())) continue;
             await posts.UpdateAsync(post, ct);
             if (kind == StoryEventKinds.Unpublished)
+            {
                 await audit.RecordAsync(AuditActions.PostStoryUnpublished, post.AccountId, post.Id, $"{post.Network}: story {storyId} was taken down; the post is kept", ct);
+                if (options.Value.Stats.PurgeCommentsOnUnpublish)
+                    await purger.PurgeAsync(post, "the story was unpublished", stopReading: false, ct);
+            }
             changed++;
         }
         return changed;

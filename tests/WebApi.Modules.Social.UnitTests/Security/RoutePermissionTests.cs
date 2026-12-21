@@ -54,7 +54,7 @@ public class RoutePermissionTests
     public void Every_route_requires_a_permission()
     {
         var routes = Routes();
-        Assert.Equal(34, routes.Count);
+        Assert.Equal(39, routes.Count);
         Assert.All(routes, r => Assert.NotEmpty(r.Value));
     }
 
@@ -114,7 +114,7 @@ public class RoutePermissionTests
     {
         var manifest = new SocialModule().Manifest;
         var declared = manifest.Permissions!.Select(p => p.Name).ToHashSet();
-        Assert.Equal(9, declared.Count);
+        Assert.Equal(11, declared.Count);
         Assert.Contains("social.settings.manage", declared);
         Assert.True(manifest.Permissions!.Single(p => p.Name == SocialPermissions.SettingsManage).BlockedWhileActing);
         Assert.Contains("social.accounts.manage", declared);

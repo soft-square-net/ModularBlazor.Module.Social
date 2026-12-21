@@ -24,6 +24,10 @@ public static class SocialPermissions
     public const string WorkflowCommand = "social.workflow.command";
     public const string SettingsManage = "social.settings.manage";
     /// <summary>Read the embed links and snippets of the videos posted to YouTube (other modules read them to show a story's video).</summary>
+    /// <summary>Read the numbers (views, likes, shares, comment counts) the networks gave for the posts, and the story totals.</summary>
+    public const string StatsRead = "social.stats.read";
+    /// <summary>Read the comments of the posts (they hold the commenters' display names: personal data).</summary>
+    public const string CommentsRead = "social.comments.read";
     public const string EmbedsRead = "social.embeds.read";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
@@ -37,6 +41,8 @@ public static class SocialPermissions
         new(PostsApprove, "Approve or reject the social posts that wait for approval, in the units one is allowed in."),
         new(WorkflowCommand, "The approval workflow's identity: starts and answers the approval of social posts. Granted to the workflow service, never to a person.") { BlockedWhileActing = true },
         new(RulesManage, "Choose which published stories become drafts for which social account, in which language, and with which text template."),
+        new(StatsRead, "Read the numbers the social networks gave for the posts, and the totals per story."),
+        new(CommentsRead, "Read the comments of the social posts, with the display names the networks gave. Personal data: grant it narrowly."),
         new(EmbedsRead, "Read the embed address and snippet of the videos the social module posted to YouTube."),
         new(SettingsRead, "Read the social module's settings: which networks are available and whether the organisation's legal data is complete.")
     ];

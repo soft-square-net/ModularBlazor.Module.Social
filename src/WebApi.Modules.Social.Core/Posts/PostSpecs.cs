@@ -29,6 +29,13 @@ public sealed class PostsOfStorySpec : Specification<SocialPost>
     public PostsOfStorySpec(string storyId) => Query.Where(p => p.StoryId == storyId);
 }
 
+/// <summary>Posts that are on the network and were sent since a time (untracked), for the stats poller.</summary>
+public sealed class PostedSinceSpec : Specification<SocialPost>
+{
+    public PostedSinceSpec(DateTimeOffset since) =>
+        Query.Where(p => p.State == SocialPostState.Posted && p.PostedAt != null && p.PostedAt >= since && p.ExternalId != null).OrderByDescending(p => p.PostedAt).AsNoTracking();
+}
+
 /// <summary>Scheduled posts that are due, and whose lease is free or has run out (tracked, oldest due first).</summary>
 public sealed class DuePostsSpec : Specification<SocialPost>
 {

@@ -61,6 +61,20 @@ public sealed record PublishedItem(string ExternalId, string? Url, VideoPrivacy?
 
 public sealed record DeleteRequest(string Credential, string Target, string ExternalId);
 
+/// <summary>What to read back about one post. <see cref="ExternalId"/> is what <see cref="PublishedItem"/> returned.</summary>
+public sealed record StatsRequest(string Credential, string Target, string ExternalId);
+
+/// <summary>The totals a network gives for a post. A count the network does not give is null (never 0).</summary>
+public sealed record PostStats(long? Views, long? Likes, long? Shares, long? Comments);
+
+/// <param name="Cursor">Where to continue (the network's own cursor), null for the newest.</param>
+public sealed record CommentsRequest(string Credential, string Target, string ExternalId, string? Cursor, int Max);
+
+/// <summary>One comment as the network gives it. <see cref="AuthorName"/> is the display name only (null when the network leaves it out).</summary>
+public sealed record NetworkComment(string ExternalId, string? AuthorName, string Text, DateTimeOffset PostedAt, string? ParentExternalId = null);
+
+public sealed record CommentBatch(IReadOnlyList<NetworkComment> Comments, string? NextCursor);
+
 /// <summary>
 /// A social network behind one interface (docs/providers.md). A provider holds no state and no secret: the use case
 /// unprotects the token, hands it in for the one call, and never logs it. A provider turns every failure into a
@@ -83,6 +97,20 @@ public interface ISocialNetwork
     Task<NetworkOutcome<PublishedItem>> PublishAsync(PublishRequest request, CancellationToken ct);
 
     Task<NetworkOutcome<bool>> DeleteAsync(DeleteRequest request, CancellationToken ct);
+
+    /// <summary>Whether the network lets the module read a post's numbers back (optional; false by default).</summary>
+    bool SupportsStats => false;
+
+    /// <summary>Whether it lets the module read a post's comments (read only; there is no reply anywhere in this module).</summary>
+    bool SupportsComments => false;
+
+    /// <summary>The post's numbers. Optional: a provider that cannot says so by <see cref="SupportsStats"/> and the default answer is a rejection.</summary>
+    Task<NetworkOutcome<PostStats>> ReadStatsAsync(StatsRequest request, CancellationToken ct) =>
+        Task.FromResult(NetworkOutcome<PostStats>.Fail(NetworkErrorKind.Rejected, "This network gives no numbers for a post."));
+
+    /// <summary>One page of the post's comments, newest first. Optional, like <see cref="ReadStatsAsync"/>.</summary>
+    Task<NetworkOutcome<CommentBatch>> ReadCommentsAsync(CommentsRequest request, CancellationToken ct) =>
+        Task.FromResult(NetworkOutcome<CommentBatch>.Fail(NetworkErrorKind.Rejected, "This network gives no comments."));
 }
 
 /// <summary>The providers installed, by key.</summary>
