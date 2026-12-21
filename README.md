@@ -73,7 +73,7 @@ the real ones only in the host's settings, never in this repository.**
 
 Connecting an account (and the Facebook sign-in) is gated by the tenant's legal entity, because Meta's app review needs it.
 It is read from Module.Organization through its published contract (`Organization.Contracts`, Organization PR #27, commit
-`9cb7606`): `HttpLegalEntityReader` over `Social:ApiBaseUrl`/api/organization/ (as the caller, with the tenant), returning
+`b73059d`): `HttpLegalEntityReader` over `Social:ApiBaseUrl`/api/organization/ (as the caller, with the tenant), returning
 `LegalEntityDto?`. `OrganizationLegalEntityStatusReader` maps it onto Social's own `LegalEntityStatus`:
 
 - `IsComplete` / `MissingFields` = `LegalEntityCompleteness.Missing(entity, requirePageUrls: false)`: LegalName, DisplayName,

@@ -68,7 +68,7 @@ the same account: the first post is returned (`alreadySent`) and nothing is sent
 Connect (and the Facebook sign-in) need the tenant's legal entity to be complete. `OrganizationLegalEntityStatusReader` reads
 Organization's `LegalEntityDto` through `HttpLegalEntityReader` and maps `LegalEntityCompleteness.Missing` (page URLs not
 required) and `PrimaryDomain` onto Social's `LegalEntityStatus`; see the README for the details (including the signer: required for Facebook through `MissingForPlatformApps`, not for Telegram), the temporary project
-reference and the signer gap. `Social:LegalEntity:Source=stub` is for development without Organization.
+reference and the signer (Facebook needs it, via `MissingForPlatformApps`; Telegram does not). `Social:LegalEntity:Source=stub` is for development without Organization.
 
 ## Platform apps settings
 
