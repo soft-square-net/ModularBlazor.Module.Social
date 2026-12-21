@@ -13,10 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Social.Core\WebApi.Modules.Social.Core.csproj" />
     <ProjectReference Include="..\WebApi.Modules.Social.UseCases\WebApi.Modules.Social.UseCases.csproj" />
-    <!-- TEMPORARY: Organization.Contracts is not published as a package yet. This points at the legal-entity worktree of the
-         Module.Organization checkout (PR #27, commit b73059d); replace it with
-         <PackageReference Include="soft.square.net.Organization.Contracts" Version="..." /> once the package is out. -->
-    <ProjectReference Include="..\..\..\Module.Organization\.claude\worktrees\legal-entity-7c3c04\src\Organization.Contracts\Organization.Contracts.csproj" />
+    <PackageReference Include="soft.square.net.Organization.Contracts" Version="1.0.0-preview.3" />
   </ItemGroup>
 
 </Project>

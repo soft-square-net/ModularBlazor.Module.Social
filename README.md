@@ -119,10 +119,7 @@ It is read from Module.Organization through its published contract (`Organizatio
 `Social:LegalEntity:Source` is `organization` (default) or `stub` (a fixed answer from `StubComplete`, for tests and for
 development without Organization).
 
-**Temporary:** `Organization.Contracts` is not a published package yet, so `WebApi.Modules.Social.Infrastructure.csproj` has a
-`ProjectReference` to the legal-entity worktree of the Module.Organization checkout
-(`..\..\..\Module.Organization\.claude\worktrees\legal-entity-7c3c04\src\Organization.Contracts`). Replace it with the
-`soft.square.net.Organization.Contracts` package when it is out; CI of this repo cannot build until then.
+`Organization.Contracts` comes from the published package `soft.square.net.Organization.Contracts` (1.0.0-preview.3, the soft-square-net feed; see `NuGet.Config`).
 
 **The signer.** `LegalEntityDto.Signer` (the head of the owning organization's Development unit, found by Organization: the
 unit chosen in `SignerUnitId`, else the one marked development, else the one named Development) is mapped into
