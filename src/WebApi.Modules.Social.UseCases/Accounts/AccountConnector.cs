@@ -10,7 +10,7 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 /// audits it. Connecting the same account again replaces its token. Shared by the Telegram and Facebook use cases.
 /// </summary>
 public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock, ILegalEntityReader legal)
+    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal)
 {
     /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
     public async Task<Result> CheckReadyAsync(CancellationToken ct)

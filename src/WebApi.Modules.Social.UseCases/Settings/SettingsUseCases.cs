@@ -20,7 +20,7 @@ public sealed class PlatformApps(IReadRepository<PlatformSettings> settings)
 
 public sealed record GetSettingsQuery : IQuery<Result<SettingsDto>>;
 
-public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityReader legal) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
+public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusReader legal) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(GetSettingsQuery query, CancellationToken ct)
     {
@@ -34,7 +34,7 @@ public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityReader leg
 /// <summary>Sets the platform apps' contact mailbox (validated; every change is audited).</summary>
 public sealed record UpdateSettingsCommand(string ContactMailbox) : ICommand<Result<SettingsDto>>;
 
-public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings, PlatformApps apps, ILegalEntityReader legal, AuditTrail audit,
+public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings, PlatformApps apps, ILegalEntityStatusReader legal, AuditTrail audit,
     IAccessScopes access, TimeProvider clock) : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(UpdateSettingsCommand command, CancellationToken ct)

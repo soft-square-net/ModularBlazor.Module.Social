@@ -54,6 +54,9 @@ public sealed class FacebookOptions
 
 public sealed class LegalEntityOptions
 {
+    /// <summary><c>organization</c> (default): the tenant's legal entity from Module.Organization. <c>stub</c>: a fixed answer for development without Organization (see <see cref="StubComplete"/>).</summary>
+    public string Source { get; set; } = "organization";
+
     /// <summary>
     /// The stub reader's answer while Organization's legal-entity contract is not here yet: true means "complete". Set false to
     /// see the Connect buttons gated.

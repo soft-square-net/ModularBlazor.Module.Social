@@ -111,5 +111,7 @@
   "From Organization (read-only). The platform's privacy, terms and data-deletion pages are hosted on its primary domain.": "من قسم المؤسسة (للقراءة فقط). تُستضاف صفحات الخصوصية والشروط وحذف البيانات الخاصة بالمنصة على نطاقها الأساسي.",
   "Primary domain": "النطاق الأساسي",
   "Missing:": "الناقص:",
-  "Facebook sign-in is off until the platform apps' contact mailbox is set under Settings.": "تسجيل الدخول عبر فيسبوك متوقف حتى يُضبط صندوق بريد التواصل لتطبيقات المنصة في صفحة الإعدادات."
+  "Facebook sign-in is off until the platform apps' contact mailbox is set under Settings.": "تسجيل الدخول عبر فيسبوك متوقف حتى يُضبط صندوق بريد التواصل لتطبيقات المنصة في صفحة الإعدادات.",
+  "Display name": "الاسم المعروض",
+  "The organization's legal entity (Organization could not be read)": "الكيان القانوني للمؤسسة (تعذّرت قراءته من قسم المؤسسة)"
 }

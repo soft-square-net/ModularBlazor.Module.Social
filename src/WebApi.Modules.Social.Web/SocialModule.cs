@@ -35,7 +35,9 @@ public sealed class SocialModule : IRuntimeModule
             ["Social:Facebook:ApiVersion"] = "v23.0",
             ["Social:Facebook:Scopes"] = "pages_show_list,pages_read_engagement,pages_manage_posts",
             ["Social:Facebook:PostMode"] = "link",
-            // Until Organization's legal-entity contract exists the check is a stub: "true" means complete.
+            // "organization" reads the legal entity from Module.Organization; "stub" is for development without it.
+            ["Social:LegalEntity:Source"] = "organization",
+            // For the stub only: Until Organization's legal-entity contract exists the check is a stub: "true" means complete.
             ["Social:LegalEntity:StubComplete"] = "true"
         },
         Permissions = SocialPermissions.All

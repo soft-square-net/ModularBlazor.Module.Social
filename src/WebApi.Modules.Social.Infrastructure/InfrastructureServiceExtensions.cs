@@ -34,7 +34,12 @@ public static class InfrastructureServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<SocialGateway>();
         services.AddScoped<IPublishedStorySource, ContentStorySource>();
-        services.AddScoped<ILegalEntityReader, StubLegalEntityReader>();
+        services.AddScoped<StubLegalEntityStatusReader>();
+        services.AddScoped<OrganizationLegalEntityStatusReader>();
+        services.AddScoped<ILegalEntityStatusReader>(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SocialOptions>>().Value.LegalEntity.Source
+            .Equals("stub", StringComparison.OrdinalIgnoreCase)
+            ? sp.GetRequiredService<StubLegalEntityStatusReader>()
+            : sp.GetRequiredService<OrganizationLegalEntityStatusReader>());
         return services;
     }
 }

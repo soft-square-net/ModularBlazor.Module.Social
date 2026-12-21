@@ -63,6 +63,13 @@ the same account: the first post is returned (`alreadySent`) and nothing is sent
   an error, a DTO or a table.
 - `social.accounts.manage` is blocked while acting as another user.
 
+## Legal-entity gate
+
+Connect (and the Facebook sign-in) need the tenant's legal entity to be complete. `OrganizationLegalEntityStatusReader` reads
+Organization's `LegalEntityDto` through `HttpLegalEntityReader` and maps `LegalEntityCompleteness.Missing` (page URLs not
+required) and `PrimaryDomain` onto Social's `LegalEntityStatus`; see the README for the details, the temporary project
+reference and the signer gap. `Social:LegalEntity:Source=stub` is for development without Organization.
+
 ## Platform apps settings
 
 `GET/PUT /settings`: the contact mailbox for the Meta and Google reviews (module-owned, validated, audited, read-only with

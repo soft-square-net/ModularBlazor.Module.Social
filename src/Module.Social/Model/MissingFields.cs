@@ -5,24 +5,24 @@ public static class MissingFields
 {
     public static string Text(string key) => key switch
     {
-        "legalName" => "Legal name",
-        "registrationNumber" => "Registration or licence number",
-        "taxId" => "Tax id",
-        "country" => "Country",
-        "address" => "Address",
-        "domain" => "Website domain",
-        "primaryDomain" => "Primary domain",
-        "responsiblePerson" => "Responsible person",
-        "contactMailbox" => "Contact mailbox",
-        "privacyPolicyUrl" => "Privacy policy address",
-        "termsUrl" => "Terms address",
-        "dataDeletionUrl" => "Data deletion address",
+        "LegalName" => "Legal name",
+        "DisplayName" => "Display name",
+        "RegistrationNumber" => "Registration or licence number",
+        "CountryCode" => "Country",
+        "Address" => "Address",
+        "Domains" => "Website domain",
+        "ResponsiblePerson" => "Responsible person",
+        "ContactEmail" => "Contact mailbox",
+        "PrivacyPolicyUrl" => "Privacy policy address",
+        "TermsUrl" => "Terms address",
+        "DataDeletionUrl" => "Data deletion address",
+        "Organization" => "The organization's legal entity (Organization could not be read)",
         _ => key
     };
 
     public static IReadOnlyList<string> All { get; } =
     [
-        "legalName", "registrationNumber", "taxId", "country", "address", "domain", "primaryDomain", "responsiblePerson", "contactMailbox",
-        "privacyPolicyUrl", "termsUrl", "dataDeletionUrl"
+        "LegalName", "DisplayName", "RegistrationNumber", "CountryCode", "Address", "Domains", "ResponsiblePerson", "ContactEmail",
+        "PrivacyPolicyUrl", "TermsUrl", "DataDeletionUrl", "Organization"
     ];
 }

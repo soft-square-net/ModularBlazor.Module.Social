@@ -15,18 +15,21 @@ public interface IPublishedStorySource
 }
 
 /// <summary>
-/// What Social needs of the tenant's legal entity (kept in Module.Organization), read-only. <b>Assumed shape</b>: Organization's
-/// real contract is being added by another session; align this one (and the stub) with it when it lands.
+/// What Social needs of the tenant's legal entity, as a status (the Connect gate and the Settings page). The real source is
+/// Organization's <c>ILegalEntityReader</c> (Organization.Contracts): <c>OrganizationLegalEntityStatusReader</c> maps its
+/// <c>LegalEntityDto</c> and <c>LegalEntityCompleteness</c> onto <see cref="LegalEntityStatus"/>; a stub answers for tests and for
+/// development without Organization (<c>Social:LegalEntity:Source=stub</c>).
 /// </summary>
-public interface ILegalEntityReader
+public interface ILegalEntityStatusReader
 {
     Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct);
 }
 
-/// <param name="PrimaryDomain">The owning organization's domain flagged Primary (a domains list in Organization's contract); the platform-level privacy, terms and data-deletion pages are hosted on it.</param>
 /// <param name="IsComplete">The fields the networks' reviews need are filled in (the Connect buttons are gated by it).</param>
-/// <param name="MissingFields">Keys of what is missing: <c>legalName</c>, <c>registrationNumber</c>, <c>taxId</c>, <c>country</c>, <c>address</c>,
-/// <c>domain</c>, <c>primaryDomain</c>, <c>responsiblePerson</c>, <c>contactMailbox</c>, <c>privacyPolicyUrl</c>, <c>termsUrl</c>, <c>dataDeletionUrl</c>.</param>
+/// <param name="MissingFields">Organization's field names (<c>LegalEntityFields</c>): LegalName, DisplayName, RegistrationNumber,
+/// CountryCode, Address, Domains, ResponsiblePerson, ContactEmail; or <c>Organization</c> when its record cannot be read.</param>
+/// <param name="PrimaryDomain">The domain flagged primary in Organization's domains list; the platform-level privacy, terms and
+/// data-deletion pages are hosted on it.</param>
 public sealed record LegalEntityStatus(bool IsComplete, IReadOnlyList<string> MissingFields, string? LegalNameAr = null, string? LegalNameEn = null,
     string? ContactMailbox = null, string? PrivacyPolicyUrl = null, string? TermsUrl = null, string? DataDeletionUrl = null,
     string? PrimaryDomain = null);

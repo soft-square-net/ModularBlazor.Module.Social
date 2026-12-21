@@ -17,7 +17,7 @@ public sealed class ListAccountsHandler(IReadRepository<SocialAccount> accounts)
 /// <summary>What the Accounts page needs to gate its Connect buttons.</summary>
 public sealed record GetReadinessQuery : IQuery<Result<ReadinessDto>>;
 
-public sealed class GetReadinessHandler(ILegalEntityReader legal, IOptions<SocialOptions> options, SocialNetworks networks, Settings.PlatformApps apps)
+public sealed class GetReadinessHandler(ILegalEntityStatusReader legal, IOptions<SocialOptions> options, SocialNetworks networks, Settings.PlatformApps apps)
     : IQueryHandler<GetReadinessQuery, Result<ReadinessDto>>
 {
     public async ValueTask<Result<ReadinessDto>> Handle(GetReadinessQuery query, CancellationToken ct)

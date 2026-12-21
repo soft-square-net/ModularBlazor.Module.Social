@@ -114,14 +114,13 @@ public sealed partial class ContentStorySource(SocialGateway gateway, IOptions<S
 }
 
 /// <summary>
-/// The stand-in for Organization's legal-entity contract, which another session is adding: it answers from the setting
-/// <c>Social:LegalEntity:StubComplete</c> (default true), so the module can be built and tried before that contract lands.
-/// Replace it with a reader of the real contract (see UseCases/Ports.cs, <c>ILegalEntityReader</c>, for the assumed shape).
+/// A stand-in for Organization's legal entity, for tests and for development without Organization
+/// (<c>Social:LegalEntity:Source=stub</c>): it answers from <c>Social:LegalEntity:StubComplete</c> (default true).
 /// </summary>
-public sealed class StubLegalEntityReader(IOptions<SocialOptions> options) : ILegalEntityReader
+public sealed class StubLegalEntityStatusReader(IOptions<SocialOptions> options) : ILegalEntityStatusReader
 {
     public static readonly string[] RequiredFields =
-        ["legalName", "registrationNumber", "country", "address", "domain", "primaryDomain", "responsiblePerson", "contactMailbox", "privacyPolicyUrl", "termsUrl", "dataDeletionUrl"];
+        ["LegalName", "DisplayName", "RegistrationNumber", "CountryCode", "Address", "Domains", "ResponsiblePerson", "ContactEmail"];
 
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
         Task.FromResult(options.Value.LegalEntity.StubComplete

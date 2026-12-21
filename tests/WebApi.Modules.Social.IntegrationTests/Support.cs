@@ -66,7 +66,7 @@ public sealed class FakeStories : IPublishedStorySource
     public Task<PublishedStory?> GetAsync(string publicId, string? culture, CancellationToken ct) => Task.FromResult(Story);
 }
 
-public sealed class FakeLegal : ILegalEntityReader
+public sealed class FakeLegal : ILegalEntityStatusReader
 {
     public bool Complete { get; set; } = true;
     public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
