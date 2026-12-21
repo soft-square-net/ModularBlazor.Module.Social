@@ -1,0 +1,56 @@
+@page "/social/oauth/tiktok"
+@inherits SocialPageBase
+
+@*
+  Where TikTok sends the browser back after the sign-in (the platform's TikTok client redirect address). It hands the code and
+  the state in the address to the API as the signed-in user: the API checks the state (single use, short lived, the same user and
+  tenant that started it), keeps the refresh token on the server and connects the account the sign-in belongs to.
+*@
+
+<PageHeader Title="@L["Connect TikTok"]" />
+
+<div class="mud-container social-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (!string.IsNullOrEmpty(TtError))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@L["TikTok did not let you in:"] <bdi>@TtError</bdi></p>
+  }
+  else if (_done)
+  {
+    <p class="mud-typography mud-typography-body1" role="status">@L["The TikTok account is connected."]</p>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["Finishing the sign-in…"]</p>
+  }
+
+  <div class="social-actions">
+    <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="social/accounts">@L["Back to the accounts"]</a>
+  </div>
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+  [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+  [SupplyParameterFromQuery(Name = "error")] public string? TtError { get; set; }
+
+  private bool _done;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    if (!string.IsNullOrEmpty(TtError)) { StateHasChanged(); return; }
+    if (string.IsNullOrEmpty(Code) || string.IsNullOrEmpty(State))
+    {
+      Error = L["The sign-in did not come back with a code. Start it again from the accounts page."];
+      StateHasChanged();
+      return;
+    }
+    var ok = await RunAsync(async () => { await Api.CompleteTikTokAsync(new CompleteTikTokRequest { Code = Code, State = State }); _done = true; });
+    if (ok) Nav.NavigateTo("social/accounts");
+  }
+}

@@ -1,0 +1,62 @@
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Workflows;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using soft.square.net.WebApi.Modules.Social.Infrastructure;
+using soft.square.net.WebApi.Modules.Social.UseCases;
+using soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
+using soft.square.net.WebApi.Modules.Social.UseCases.Networks;
+using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+
+namespace soft.square.net.WebApi.Modules.Social.Web.Configurations;
+
+public static class ServiceConfigs
+{
+    /// <summary>
+    /// Everything the module registers, in the module's own container (never the host's): settings, data access, any
+    /// services the use cases share, and the mediator with every handler.
+    /// </summary>
+    public static IServiceCollection AddServiceConfigs(this IServiceCollection services, IConfiguration settings)
+    {
+        services.Configure<SocialOptions>(settings.GetSection("Social"));
+        services.AddInfrastructureServices();
+
+        // Services shared by several use cases (handlers themselves need no registration).
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<SocialNetworks>();
+        services.AddScoped<SocialSecrets>();
+        services.AddScoped<AuditTrail>();
+        services.AddScoped<AccountConnector>();
+        services.AddScoped<UseCases.Settings.PlatformApps>();
+        services.AddScoped<FacebookPages>();
+        services.AddScoped<UseCases.Posts.PostSender>();
+        services.AddScoped<UseCases.Posts.DraftGuard>();
+        services.AddScoped<UseCases.Events.StoryEventsService>();
+        services.AddScoped<UseCases.Approval.ApprovalSubmitter>();
+        services.AddScoped<UseCases.Approval.PostWorkflowRecords>();
+        services.AddScoped<UseCases.Approval.ApprovalWorkflow>();
+        // The platform's checks of every workflow call (caller, run, area, the person's right).
+        services.AddScoped<WorkflowCommandGuard>();
+        services.AddScoped<WorkflowEventGuard>();
+        services.AddScoped<WorkflowApproversGuard>();
+        services.AddScoped<UseCases.Scheduling.ScheduledPostRunner>();
+        services.AddScoped<UseCases.Stats.MetricsRunner>();
+        services.AddScoped<UseCases.Accounts.CredentialRotation>();
+        services.AddScoped<UseCases.Accounts.AccountCredentials>();
+        services.AddScoped<UseCases.Accounts.InstagramAccounts>();
+        services.AddScoped<UseCases.Accounts.LinkedInOrganizations>();
+        services.AddScoped<UseCases.Ports.AppSelection>();
+        services.AddScoped<UseCases.Ports.IAppCredentials, UseCases.Accounts.AppCredentials>();
+        services.AddScoped<UseCases.Accounts.AppStart>();
+        services.AddScoped<UseCases.Stats.UsageBudget>();
+        services.AddScoped<UseCases.Stats.CommentPurger>();
+
+        // Content's story events (the same types are the manifest's Subscriptions).
+        foreach (var type in UseCases.Events.SocialEvents.Subscriptions)
+            services.AddIntegrationHandler<UseCases.Events.StoryEventHandler>(type);
+
+        services.AddMediatorSourceGen();
+        return services;
+    }
+}

@@ -1,0 +1,59 @@
+/* Module.Social: layout around MudTail's components. Colours come from the --mud-palette-* tokens of UI.MudTail.
+   Only logical properties, so the pages mirror in right-to-left (Arabic is the default). */
+.social-page { padding-block: 8px 32px; }
+.social-header { margin-block-end: 16px; }
+.social-header p { max-width: 80ch; margin: 0; }
+.social-muted { color: var(--mud-palette-text-secondary); }
+.social-error { color: var(--mud-palette-error); }
+
+.social-alert {
+    padding-block: 8px;
+    padding-inline: 12px;
+    margin-block: 0 12px;
+    border-inline-start: 4px solid var(--mud-palette-warning);
+    background: var(--mud-palette-background-grey);
+    border-radius: var(--mud-default-borderradius, 4px);
+}
+.social-alert.social-error { border-inline-start-color: var(--mud-palette-error); }
+
+.social-card { padding: 20px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
+.social-card h2 { margin-block: 0 12px; }
+
+.social-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 16px; }
+.social-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 12px; }
+.social-grow { flex: 1 1 220px; }
+
+.social-table-scroll { overflow-x: auto; }
+.social-table { width: 100%; border-collapse: collapse; }
+.social-table th, .social-table td { text-align: start; padding-block: 8px; padding-inline: 8px; border-block-end: 1px solid var(--mud-palette-lines-default); vertical-align: top; }
+.social-row-actions { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+
+.social-chip {
+    display: inline-flex;
+    align-items: center;
+    padding-block: 2px;
+    padding-inline: 10px;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    background: var(--mud-palette-background-grey);
+}
+.social-chip-ok { color: var(--mud-palette-success); }
+.social-chip-warn { color: var(--mud-palette-warning); }
+.social-chip-error { color: var(--mud-palette-error); }
+.social-chip-muted { color: var(--mud-palette-text-secondary); }
+
+/* The teaser is edited as it will be read: the text decides its own direction (an Arabic title with an English name, or the other way round). */
+.social-teaser { width: 100%; min-block-size: 120px; padding: 8px; font: inherit; resize: vertical; }
+.social-counter { font-size: 0.8125rem; }
+.social-counter-over { color: var(--mud-palette-error); font-weight: 600; }
+.social-preview { padding: 12px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); max-inline-size: 520px; }
+.social-preview img { max-inline-size: 100%; border-radius: 4px; }
+.social-link { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.social-list { list-style: none; margin: 0; padding: 0; }
+.social-list li { padding-block: 6px; }
+.social-totals { display: flex; flex-wrap: wrap; gap: 24px; }
+.social-comment { padding-block: 8px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.social-comment-reply { padding-inline-start: 24px; }
+.social-video { padding-block: 12px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.social-video textarea { width: 100%; font-family: monospace; }
+.social-warn { color: var(--mud-palette-warning); }

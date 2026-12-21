@@ -1,0 +1,3485 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Social",
+    "description": "Social networks for the newsroom: connect the tenant's Telegram channel and Facebook Page, post a published story to them with an editable teaser, and keep the result.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/social/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The tenant's connected accounts (a token is never returned).",
+        "operationId": "Social_ListAccounts",
+        "parameters": [
+          {
+            "name": "includeDisconnected",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/telegram": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect a Telegram channel with its bot token.",
+        "operationId": "Social_ConnectTelegram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectTelegramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Facebook sign-in (state and PKCE kept on the server).",
+        "operationId": "Social_StartFacebook",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Facebook sign-in: connects the Page, or lists the Pages to choose from.",
+        "operationId": "Social_CompleteFacebook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteFacebookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen Facebook Page.",
+        "operationId": "Social_SelectFacebookPage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectFacebookPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/youtube/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Google sign-in for a YouTube channel (state and PKCE kept on the server).",
+        "operationId": "Social_StartYouTube",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/youtube/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Google sign-in: connects the channel.",
+        "operationId": "Social_CompleteYouTube",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteYouTubeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/x/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the X sign-in (state and PKCE kept on the server).",
+        "operationId": "Social_StartX",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/x/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the X sign-in: connects the account.",
+        "operationId": "Social_CompleteX",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteXRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Meta sign-in for Instagram (state and PKCE kept on the server).",
+        "operationId": "Social_StartInstagram",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Instagram sign-in: connects the account, or lists the accounts to choose from.",
+        "operationId": "Social_CompleteInstagram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInstagramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/instagram/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen Instagram account.",
+        "operationId": "Social_SelectInstagramAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectInstagramAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/linkedin/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the LinkedIn sign-in (state kept on the server). ownApp=true uses the tenant's own app.",
+        "operationId": "Social_StartLinkedIn",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/linkedin/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the LinkedIn sign-in: connects the Page, or lists the Pages to choose from.",
+        "operationId": "Social_CompleteLinkedIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteLinkedInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/linkedin/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen LinkedIn Page.",
+        "operationId": "Social_SelectLinkedInOrganization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectLinkedInOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/tiktok/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the TikTok sign-in (state and PKCE kept on the server). ownApp=true uses the tenant's own app.",
+        "operationId": "Social_StartTikTok",
+        "parameters": [
+          {
+            "name": "ownApp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/tiktok/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the TikTok sign-in: connects the account.",
+        "operationId": "Social_CompleteTikTok",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteTikTokRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/{id}/posters": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Choose who may post to the account.",
+        "operationId": "Social_SetPosters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPostersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/{id}": {
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Disconnect an account and forget its token.",
+        "operationId": "Social_DisconnectAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/social/readiness": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Whether accounts may be connected, and which networks are available.",
+        "operationId": "Social_GetReadiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/apps": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The tenant's own apps (bring your own app). A secret is never returned.",
+        "operationId": "Social_ListOwnApps",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnAppDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/apps/{network}": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Register the tenant's own app for a network (the secret is stored protected and never shown).",
+        "operationId": "Social_SetOwnApp",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAppDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Remove the tenant's own app and forget its secret.",
+        "operationId": "Social_RemoveOwnApp",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/social/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "The platform apps' settings.",
+        "operationId": "Social_GetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Change the platform apps' contact mailbox.",
+        "operationId": "Social_UpdateSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "One page of the posts sent, newest first.",
+        "operationId": "Social_ListPosts",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "storyId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Send the (edited) teaser of a published story to one account now.",
+        "operationId": "Social_PostNow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostNowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}": {
+      "delete": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Delete a post on the network.",
+        "operationId": "Social_DeletePost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}/send": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Send a draft now.",
+        "operationId": "Social_SendPost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}/schedule": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Send a draft later, at a chosen time.",
+        "operationId": "Social_SchedulePost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Cancel a draft or a scheduled post.",
+        "operationId": "Social_CancelPost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}/submit": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Submit a draft for approval.",
+        "operationId": "Social_SubmitPost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/teaser": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "The teaser (title, link, lead image) of a published story, to edit before posting.",
+        "operationId": "Social_PreviewTeaser",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeaserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/videos": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "One page of the video posts.",
+        "operationId": "Social_ListVideos",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Make a draft for a YouTube video.",
+        "operationId": "Social_CreateVideoDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/videos/embeds": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "The embeds of a story's YouTube videos.",
+        "operationId": "Social_ListEmbeds",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmbedDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/videos/{postId}": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "One video post.",
+        "operationId": "Social_GetVideo",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Change a video draft.",
+        "operationId": "Social_UpdateVideo",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "The numbers of a story's posts, with totals.",
+        "operationId": "Social_GetStoryStats",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "The numbers of one post.",
+        "operationId": "Social_GetPostStats",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}/refresh": {
+      "post": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Read the numbers of a post again soon.",
+        "operationId": "Social_RefreshPostStats",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/stats/posts/{postId}/comments": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "One page of a post's comments.",
+        "operationId": "Social_ListPostComments",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Delete the stored comments of a post.",
+        "operationId": "Social_PurgePostComments",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/rules": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "The rules that turn published stories into drafts.",
+        "operationId": "Social_ListRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Create a rule.",
+        "operationId": "Social_CreateRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/rules/{id}": {
+      "put": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Change a rule.",
+        "operationId": "Social_UpdateRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Delete a rule.",
+        "operationId": "Social_DeleteRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDto": {
+        "required": [
+          "id",
+          "network",
+          "externalId",
+          "displayName",
+          "status",
+          "hasToken",
+          "posterIds",
+          "connectedBy",
+          "connectedAt",
+          "lastError"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "posterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "connectedBy": {
+            "type": "string"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownApp": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CommentDto": {
+        "required": [
+          "id",
+          "postId",
+          "network",
+          "externalId",
+          "parentExternalId",
+          "authorName",
+          "text",
+          "postedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "parentExternalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "postedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CommentPage": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CompleteFacebookRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteInstagramRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteLinkedInRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteTikTokRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteXRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteYouTubeRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectTelegramRequest": {
+        "required": [
+          "botToken",
+          "channelId"
+        ],
+        "type": "object",
+        "properties": {
+          "botToken": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          }
+        }
+      },
+      "EmbedDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "culture",
+          "videoId",
+          "title",
+          "watchUrl",
+          "embedUrl",
+          "html",
+          "privacy",
+          "embeddable",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "videoId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "watchUrl": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "embeddable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FacebookCompleteDto": {
+        "required": [
+          "state",
+          "connected",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "connected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacebookPageDto"
+            }
+          }
+        }
+      },
+      "FacebookPageDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FacebookStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "InstagramAccountDto": {
+        "required": [
+          "id",
+          "username",
+          "pageName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "pageName": {
+            "type": "string"
+          }
+        }
+      },
+      "InstagramCompleteDto": {
+        "required": [
+          "state",
+          "account",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstagramAccountDto"
+            }
+          }
+        }
+      },
+      "InstagramStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "appReviewed"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "appReviewed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LegalEntityDto": {
+        "required": [
+          "isComplete",
+          "missingFields",
+          "legalNameAr",
+          "legalNameEn",
+          "contactMailbox",
+          "privacyPolicyUrl",
+          "termsUrl",
+          "dataDeletionUrl",
+          "primaryDomain",
+          "platformAppsComplete",
+          "missingForPlatformApps",
+          "signer"
+        ],
+        "type": "object",
+        "properties": {
+          "isComplete": {
+            "type": "boolean"
+          },
+          "missingFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "legalNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "privacyPolicyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "termsUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dataDeletionUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryDomain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "platformAppsComplete": {
+            "type": "boolean"
+          },
+          "missingForPlatformApps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SignerDto"
+              }
+            ]
+          }
+        }
+      },
+      "LinkedInCompleteDto": {
+        "required": [
+          "state",
+          "account",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedInOrganizationDto"
+            }
+          }
+        }
+      },
+      "LinkedInOrganizationDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkedInStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "communityManagementApproved"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "communityManagementApproved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NetworkLimit": {
+        "required": [
+          "network",
+          "limit",
+          "used",
+          "overhead"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overhead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimatedCostUsd": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "NetworkTotalDto": {
+        "required": [
+          "network",
+          "posts",
+          "views",
+          "likes",
+          "shares",
+          "comments"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "posts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OwnAppDto": {
+        "required": [
+          "network",
+          "registered",
+          "clientId",
+          "setAt",
+          "setBy",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "setBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PostDto": {
+        "required": [
+          "id",
+          "storyId",
+          "revision",
+          "culture",
+          "network",
+          "accountId",
+          "accountName",
+          "state",
+          "text",
+          "linkUrl",
+          "imageUrl",
+          "externalId",
+          "externalUrl",
+          "error",
+          "attempts",
+          "createdBy",
+          "actedBy",
+          "createdAt",
+          "postedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "actedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "postedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "alreadySent": {
+            "type": "boolean",
+            "default": false
+          },
+          "source": {
+            "type": "string",
+            "default": "manual"
+          },
+          "ruleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "unpublishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "storyChangedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": false
+          },
+          "submittedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rejectionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PostNowRequest": {
+        "required": [
+          "storyId",
+          "culture",
+          "accountId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "includeImage": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "PostPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PostStatsDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "network",
+          "accountName",
+          "externalUrl",
+          "postedAt",
+          "views",
+          "likes",
+          "shares",
+          "comments",
+          "storedComments",
+          "fetchedAt",
+          "nextFetchAt",
+          "failedAttempts",
+          "lastError",
+          "unsupported",
+          "commentsSupported"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "views": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "likes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "shares": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "comments": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "storedComments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fetchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nextFetchAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failedAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unsupported": {
+            "type": "boolean"
+          },
+          "commentsSupported": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReadinessDto": {
+        "required": [
+          "legalEntity",
+          "canConnect",
+          "telegramAvailable",
+          "facebookAvailable",
+          "siteBaseUrl",
+          "contactMailboxSet",
+          "canConnectFacebook"
+        ],
+        "type": "object",
+        "properties": {
+          "legalEntity": {
+            "$ref": "#/components/schemas/LegalEntityDto"
+          },
+          "canConnect": {
+            "type": "boolean"
+          },
+          "telegramAvailable": {
+            "type": "boolean"
+          },
+          "facebookAvailable": {
+            "type": "boolean"
+          },
+          "siteBaseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactMailboxSet": {
+            "type": "boolean"
+          },
+          "canConnectFacebook": {
+            "type": "boolean"
+          },
+          "youTubeAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "youTubeApiAudited": {
+            "type": "boolean",
+            "default": false
+          },
+          "xAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "xCostPerPostUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "xMonthlyCapUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "xSpentUsd": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "instagramAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "instagramAppReviewed": {
+            "type": "boolean",
+            "default": false
+          },
+          "linkedInAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "linkedInCommunityManagementApproved": {
+            "type": "boolean",
+            "default": false
+          },
+          "tikTokAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "tikTokAudited": {
+            "type": "boolean",
+            "default": false
+          },
+          "ownAppsAllowed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "RuleDto": {
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "accountId",
+          "accountName",
+          "cultures",
+          "sections",
+          "categories",
+          "textTemplate",
+          "createdBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cultures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "textTemplate": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": true
+          },
+          "authorMayApprove": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "RuleRequest": {
+        "required": [
+          "name",
+          "accountId",
+          "enabled",
+          "cultures",
+          "sections",
+          "categories",
+          "textTemplate"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "cultures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "textTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": true
+          },
+          "authorMayApprove": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ScheduleRequest": {
+        "required": [
+          "dueAt",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SelectFacebookPageRequest": {
+        "required": [
+          "state",
+          "pageId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "pageId": {
+            "type": "string"
+          }
+        }
+      },
+      "SelectInstagramAccountRequest": {
+        "required": [
+          "state",
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          }
+        }
+      },
+      "SelectLinkedInOrganizationRequest": {
+        "required": [
+          "state",
+          "organizationId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          }
+        }
+      },
+      "SendRequest": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SetOwnAppRequest": {
+        "required": [
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
+          }
+        }
+      },
+      "SetPostersRequest": {
+        "required": [
+          "userIds"
+        ],
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SettingsDto": {
+        "required": [
+          "contactMailbox",
+          "updatedAt",
+          "updatedBy",
+          "platformAppsReady",
+          "primaryDomain",
+          "legalEntity"
+        ],
+        "type": "object",
+        "properties": {
+          "contactMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "platformAppsReady": {
+            "type": "boolean"
+          },
+          "primaryDomain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalEntity": {
+            "$ref": "#/components/schemas/LegalEntityDto"
+          }
+        }
+      },
+      "SignerDto": {
+        "required": [
+          "displayName",
+          "positionTitleEn",
+          "positionTitleAr",
+          "unitNameEn",
+          "unitNameAr",
+          "unitRule"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "positionTitleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "positionTitleAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitNameEn": {
+            "type": "string"
+          },
+          "unitNameAr": {
+            "type": "string"
+          },
+          "unitRule": {
+            "type": "string"
+          }
+        }
+      },
+      "StoryStatsDto": {
+        "required": [
+          "storyId",
+          "posts",
+          "views",
+          "likes",
+          "shares",
+          "comments",
+          "oldestFetch",
+          "byNetwork",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "posts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "oldestFetch": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "byNetwork": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkTotalDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostStatsDto"
+            }
+          }
+        }
+      },
+      "TeaserDto": {
+        "required": [
+          "storyId",
+          "culture",
+          "languages",
+          "title",
+          "text",
+          "linkUrl",
+          "imageUrl",
+          "revision",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkLimit"
+            }
+          }
+        }
+      },
+      "TikTokStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state",
+          "audited"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "audited": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateSettingsRequest": {
+        "required": [
+          "contactMailbox"
+        ],
+        "type": "object",
+        "properties": {
+          "contactMailbox": {
+            "type": "string"
+          }
+        }
+      },
+      "VideoDto": {
+        "required": [
+          "postId",
+          "storyId",
+          "culture",
+          "accountId",
+          "accountName",
+          "state",
+          "title",
+          "description",
+          "linkUrl",
+          "tags",
+          "privacy",
+          "madeForKids",
+          "categoryId",
+          "language",
+          "sourceRef",
+          "unitId",
+          "bytesUploaded",
+          "totalBytes",
+          "videoId",
+          "actualPrivacy",
+          "privateUntilAudit",
+          "apiProjectAudited",
+          "watchUrl",
+          "embed",
+          "requiresApproval",
+          "error",
+          "dueAt",
+          "rejectionReason",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "madeForKids": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "bytesUploaded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "videoId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actualPrivacy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "privateUntilAudit": {
+            "type": "boolean"
+          },
+          "apiProjectAudited": {
+            "type": "boolean"
+          },
+          "watchUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "embed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmbedDto"
+              }
+            ]
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rejectionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "network": {
+            "type": "string",
+            "default": "youtube"
+          }
+        }
+      },
+      "VideoPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VideoRequest": {
+        "required": [
+          "storyId",
+          "culture",
+          "accountId",
+          "title",
+          "description",
+          "tags",
+          "privacy",
+          "madeForKids",
+          "sourceRef"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "privacy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "madeForKids": {
+            "type": "boolean"
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "XStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "YouTubeStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Accounts"
+    },
+    {
+      "name": "Settings"
+    },
+    {
+      "name": "Posts"
+    },
+    {
+      "name": "Videos"
+    },
+    {
+      "name": "Stats"
+    },
+    {
+      "name": "Rules"
+    }
+  ]
+}

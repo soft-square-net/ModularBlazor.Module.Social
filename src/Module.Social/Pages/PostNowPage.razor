@@ -1,0 +1,230 @@
+@page "/social/post-now"
+@page "/social/post-now/{StoryId}"
+@inherits SocialPageBase
+@using soft.square.net.WebApi.Modules.Social.Core.Text
+
+@*
+  Post now: a published story, as readers get it, becomes an editable teaser (its title, right to left safe, and its
+  address, with the lead image) that is sent to one account. The text is counted the way the network counts it (by character,
+  not by UTF-16 unit). Sending the same story version to the same account again does not send it twice: the first post is
+  shown. The story's address and image are read on the server again when it is sent; only the text comes from here.
+*@
+
+<PageHeader Title="@L["Post a story"]" />
+
+<div class="mud-container social-page">
+  <header class="social-header">
+    <p class="mud-typography mud-typography-body1 social-muted">@L["Send a published story to one of the newsroom's social accounts. Edit the text first if you like."]</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <form @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <div class="social-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="social-story">@L["Story id"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="social-story" class="mud-input-slot" dir="ltr" maxlength="64" @bind="_storyId" />
+          </div>
+          <div class="mud-input-helper-text">@L["The public id of a published story."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="social-culture">@L["Language"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            @if (_teaser is { Languages.Count: > 0 })
+            {
+              <select id="social-culture" class="mud-input-slot" @bind="_culture" @bind:after="LoadAsync">
+                @foreach (var language in LanguageChoices)
+                {
+                  <option value="@language">@language</option>
+                }
+              </select>
+            }
+            else
+            {
+              <input id="social-culture" class="mud-input-slot" dir="ltr" maxlength="20" placeholder="ar" @bind="_culture" />
+            }
+          </div>
+        </div>
+      </div>
+      <div class="social-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || string.IsNullOrWhiteSpace(_storyId))">@L["Load the story"]</button>
+      </div>
+    </form>
+  </section>
+
+  @if (_teaser is not null)
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["The post"]</h2>
+
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="social-account">@L["Account"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="social-account" class="mud-input-slot" @bind="_accountId">
+            <option value="">@L["Choose an account"]</option>
+            @foreach (var account in Postable)
+            {
+              <option value="@account.Id">@NetworkName(account.Network) — @account.DisplayName</option>
+            }
+          </select>
+        </div>
+        @if (Postable.Count == 0)
+        {
+          <div class="mud-input-helper-text social-error">@L["No connected account you may post to. Connect one under Accounts."]</div>
+        }
+      </div>
+
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="social-text">@L["Text"]</label>
+        <textarea id="social-text" class="social-teaser" dir="auto" @bind="_text" @bind:event="oninput"></textarea>
+        @if (Counter is { } counter)
+        {
+          <div class="social-counter @(counter.Used > counter.Limit ? "social-counter-over" : "social-muted")">
+            @string.Format(L["{0} of {1} characters"], counter.Used, counter.Limit)
+          </div>
+          @if (_teaser?.Limits.FirstOrDefault(l => l.Network == counter.Network)?.EstimatedCostUsd is { } cost)
+          {
+            <div class="mud-typography mud-typography-caption social-warn">@string.Format(L["X is paid per use: this post is estimated to cost {0} USD against the monthly cap."], cost.ToString("0.####"))</div>
+          }
+        }
+      </div>
+
+      <div class="mud-input-control">
+        <label class="mud-input-label">@L["Link"]</label>
+        <div class="social-link">@_teaser.LinkUrl</div>
+      </div>
+
+      @if (_teaser.ImageUrl is not null)
+      {
+        <label class="social-check"><input type="checkbox" @bind="_includeImage" /> @L["Include the lead image"]</label>
+      }
+      else
+      {
+        <p class="mud-typography mud-typography-caption social-muted">@L["The story has no lead image that the networks could show."]</p>
+      }
+
+      <div class="social-preview" dir="auto">
+        @if (_includeImage && _teaser.ImageUrl is not null)
+        {
+          <img src="@_teaser.ImageUrl" alt="" loading="lazy" />
+        }
+        <div><bdi>@_text</bdi></div>
+        <div class="social-link social-muted">@_teaser.LinkUrl</div>
+      </div>
+
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PostAsync"
+                disabled="@(Busy || _accountId.Length == 0 || string.IsNullOrWhiteSpace(_text) || Counter is { } c && c.Used > c.Limit)">@L["Post now"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_result is not null)
+  {
+    var chip = Chip(_result.State);
+    <section class="mud-paper mud-elevation-1 social-card" role="status">
+      <h2 class="mud-typography mud-typography-h6">@L["Result"]</h2>
+      <p>
+        <span class="social-chip social-chip-@chip.Tone">@chip.Text</span>
+        @NetworkName(_result.Network) — <bdi>@_result.AccountName</bdi>
+      </p>
+      @if (_result.AlreadySent == true)
+      {
+        <p class="mud-typography mud-typography-body2 social-alert">@L["This story was already sent to this account, so nothing was sent again."]</p>
+      }
+      @if (_result.Error is not null)
+      {
+        <p class="mud-typography mud-typography-body2 social-error"><bdi>@_result.Error</bdi></p>
+        <p class="mud-typography mud-typography-body2 social-muted">@L["It is kept as a failed post. Fix the cause and post it again: it will be the same post, not a second one."]</p>
+      }
+      @if (_result.ExternalUrl is not null && _result.State == "Posted")
+      {
+        <p><a class="social-link" href="@_result.ExternalUrl" target="_blank" rel="noopener noreferrer">@_result.ExternalUrl</a></p>
+      }
+      <div class="social-actions">
+        <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="social/queue">@L["See all posts"]</a>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  [Parameter] public string? StoryId { get; set; }
+  [SupplyParameterFromQuery(Name = "culture")] public string? CultureQuery { get; set; }
+
+  private string _storyId = "";
+  private string _culture = "";
+  private string _text = "";
+  private string _accountId = "";
+  private bool _includeImage = true;
+  private TeaserDto? _teaser;
+  private IReadOnlyList<AccountDto> _accounts = [];
+  private PostDto? _result;
+
+  private IReadOnlyList<string> LanguageChoices =>
+    _teaser is null ? [] : [.. new[] { _teaser.Culture }.Concat(_teaser.Languages).Where(l => l.Length > 0).Distinct()];
+
+  private IReadOnlyList<AccountDto> Postable =>
+    [.. _accounts.Where(a => a.Status == "Connected" && (a.PosterIds.Count == 0 || (Me is not null && a.PosterIds.Contains(Me))))];
+
+  private NetworkLimit? Counter
+  {
+    get
+    {
+      var account = _accounts.FirstOrDefault(a => a.Id.ToString() == _accountId);
+      var limit = account is null ? null : _teaser?.Limits.FirstOrDefault(l => l.Network == account.Network);
+      return limit is null ? null : new NetworkLimit { Network = limit.Network, Limit = limit.Limit, Overhead = limit.Overhead, Used = (limit.Network == "x" ? XTextCounter.Count(_text) : TeaserText.Count(_text)) + limit.Overhead };
+    }
+  }
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (!string.IsNullOrWhiteSpace(StoryId) && _teaser is null && _storyId.Length == 0)
+    {
+      _storyId = StoryId;
+      _culture = CultureQuery ?? "";
+      await Task.CompletedTask;
+    }
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _accounts = await Api.ListAccountsAsync(includeDisconnected: false);
+      await LoadNamesAsync([]);
+    });
+    if (_storyId.Length > 0) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    _result = null;
+    await RunAsync(async () =>
+    {
+      var teaser = await Api.PreviewTeaserAsync(_storyId.Trim(), string.IsNullOrWhiteSpace(_culture) ? null : _culture.Trim());
+      _teaser = teaser;
+      _culture = teaser.Culture;
+      _text = teaser.Text;
+      _includeImage = teaser.ImageUrl is not null;
+    });
+  }
+
+  private Task PostAsync() => RunAsync(async () =>
+  {
+    _result = await Api.PostNowAsync(new PostNowRequest
+    {
+      StoryId = _teaser!.StoryId, Culture = _teaser.Culture, AccountId = Guid.Parse(_accountId), Text = _text.Trim(), IncludeImage = _includeImage
+    });
+  }, async () =>
+  {
+    if (_result is { State: "Posted", AlreadySent: false }) await MudTail.ToastAsync(L["Posted."], "success");
+    else if (_result is { State: "Failed" }) await MudTail.ToastAsync(L["The post failed. See the result below."], "error");
+  });
+}

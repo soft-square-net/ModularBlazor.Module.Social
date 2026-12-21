@@ -1,0 +1,261 @@
+@page "/social/videos"
+@inherits SocialPageBase
+
+@*
+  YouTube videos of published stories. A video is a draft first (title, description, tags, privacy, the file's address), and then
+  goes through the same steps as every post: submit for approval, approve, send now or schedule. The page says, before anyone
+  uploads, that YouTube keeps the videos of an API project it has not audited private; after an upload it says so again for
+  the video that was kept private. The embed snippet of a video that is on YouTube is shown here, and other modules read it from the API.
+*@
+
+<PageHeader Title="@L["YouTube videos"]" />
+
+<div class="mud-container social-page">
+  <header class="social-header">
+    <p class="mud-typography mud-typography-body1 social-muted">@L["Videos of published stories, uploaded to a connected YouTube channel or TikTok account."]</p>
+  </header>
+
+  @if (_readiness is { YouTubeApiAudited: not true })
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+      @L["YouTube keeps every video uploaded through an API project that Google has not audited private, whatever privacy you choose. Until the platform's project is audited, a video uploaded here stays private and can only be made visible by the channel's owner in YouTube Studio."]
+    </p>
+  }
+
+  @if (_readiness is { TikTokAudited: not true } && _accounts.Any(a => a.Network == "tiktok"))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+      @L["TikTok keeps every video posted through an app it has not audited private, whatever privacy you choose. Until the app is audited, a video posted here is visible only to the account's owner, who can make it public in TikTok."]
+    </p>
+  }
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (CanPublish)
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@(_editing is null ? L["New video draft"] : L["Change the video draft"])</h2>
+      @if (_accounts.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 social-muted">@L["Connect a YouTube channel first, under Accounts."]</p>
+      }
+      else
+      {
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+          <div class="social-form-grid">
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-account">@L["Channel"]</label>
+              <select id="yt-account" class="mud-input-slot" @bind="_accountId" disabled="@(_editing is not null)">
+                @foreach (var account in _accounts) { <option value="@account.Id">@account.DisplayName</option> }
+              </select>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-story">@L["Story id"]</label>
+              <input id="yt-story" class="mud-input-slot" dir="ltr" @bind="_storyId" disabled="@(_editing is not null)" />
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-title">@L["Title"]</label>
+              <input id="yt-title" class="mud-input-slot" dir="auto" maxlength="100" @bind="_title" />
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-source">@L["Video file address"]</label>
+              <input id="yt-source" class="mud-input-slot" dir="ltr" placeholder="https://…" @bind="_source" />
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-tags">@L["Tags (separated by commas)"]</label>
+              <input id="yt-tags" class="mud-input-slot" dir="auto" @bind="_tags" />
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-privacy">@L["Privacy"]</label>
+              <select id="yt-privacy" class="mud-input-slot" @bind="_privacy">
+                <option value="private">@L["Private"]</option>
+                <option value="unlisted">@L["Unlisted"]</option>
+                <option value="public">@L["Public"]</option>
+              </select>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="yt-unit">@L["Unit (finds the approvers)"]</label>
+              <input id="yt-unit" class="mud-input-slot" dir="ltr" placeholder="00000000-0000-0000-0000-000000000000" @bind="_unit" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="yt-description">@L["Description"]</label>
+            <textarea id="yt-description" class="mud-input-slot" dir="auto" rows="5" @bind="_description"></textarea>
+            <div class="mud-input-helper-text">@L["The story's link is added under the description."]</div>
+          </div>
+          <label class="social-check"><input type="checkbox" @bind="_forKids" /> @L["Made for children"]</label>
+          @if (_privacy != "private" && _readiness is { YouTubeApiAudited: not true })
+          {
+            <p class="mud-typography mud-typography-caption social-warn">@L["YouTube will keep this video private until the API project is audited."]</p>
+          }
+          <div class="social-actions">
+            <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _accounts.Count == 0)">@(_editing is null ? L["Save the draft"] : L["Save the changes"])</button>
+            @if (_editing is not null)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="StopEditing">@L["Cancel"]</button>
+            }
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Videos"]</h2>
+    @if (_videos is null)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["Loading…"]</p>
+    }
+    else if (_videos.Items.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["No videos yet."]</p>
+    }
+    else
+    {
+      @foreach (var video in _videos.Items)
+      {
+        var chip = Chip(video.State);
+        var canSend = video.RequiresApproval != true || video.State == "Approved";
+        <article class="social-video">
+          <h3 class="mud-typography mud-typography-subtitle1" dir="auto"><bdi>@video.Title</bdi></h3>
+          <p class="mud-typography mud-typography-caption social-muted"><bdi>@video.AccountName</bdi> · <span class="social-chip social-chip-@chip.Tone">@chip.Text</span> · @PrivacyName(video.Privacy)</p>
+          <div dir="auto"><bdi>@video.Description</bdi></div>
+
+          @if (video.State == "Posting" && video.TotalBytes > 0)
+          {
+            <p class="mud-typography mud-typography-caption social-muted">@string.Format(L["Uploaded {0} of {1} MB"], video.BytesUploaded / 1048576, video.TotalBytes / 1048576)</p>
+          }
+          @if (!string.IsNullOrEmpty(video.Error) && video.State is "Failed" or "Scheduled")
+          {
+            <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert"><bdi>@video.Error</bdi></p>
+            @if (video.TotalBytes > 0 && video.BytesUploaded > 0 && video.VideoId is null)
+            {
+              <p class="mud-typography mud-typography-caption social-muted">@L["The upload continues from where it stopped when you send it again."]</p>
+            }
+          }
+          @if (!string.IsNullOrEmpty(video.RejectionReason))
+          {
+            <p class="mud-typography mud-typography-body2 social-alert social-warn">@L["Rejected:"] <bdi>@video.RejectionReason</bdi></p>
+          }
+          @if (video.State == "PendingApproval")
+          {
+            <p class="mud-typography mud-typography-caption social-muted">@L["The post is waiting for approval."]</p>
+          }
+          @if (video.PrivateUntilAudit)
+          {
+            <p class="mud-typography mud-typography-body2 social-alert social-warn" role="status">
+              @if (video.Network == "tiktok")
+              {
+                @L["TikTok kept this video private because the app is not audited yet. The account's owner can make it public in TikTok."]
+              }
+              else
+              {
+                @L["YouTube kept this video private because the platform's API project is not audited yet. The channel's owner can make it visible in YouTube Studio; it cannot be embedded until then."]
+              }
+            </p>
+          }
+          @if (video.VideoId is not null)
+          {
+            <p class="mud-typography mud-typography-caption"><a href="@video.WatchUrl" target="_blank" rel="noopener noreferrer" dir="ltr">@video.WatchUrl</a></p>
+            @if (video.Embed is { Embeddable: true } embed)
+            {
+              <label class="mud-input-label" for="embed-@video.PostId">@L["Embed snippet"]</label>
+              <textarea id="embed-@video.PostId" class="mud-input-slot" dir="ltr" rows="3" readonly>@embed.Html</textarea>
+            }
+          }
+
+          <div class="social-actions">
+            @if (CanPublish && video.State is "Draft" or "Failed" or "Cancelled" && video.RequiresApproval == true)
+            {
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SubmitAsync(video)" disabled="@Busy">@L["Submit for approval"]</button>
+            }
+            @if (CanPublish && video.State is "Draft" or "Approved" or "Failed" or "Cancelled" or "Scheduled" && canSend)
+            {
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SendAsync(video)" disabled="@Busy">@L["Upload now"]</button>
+              <input type="datetime-local" dir="ltr" @bind="_dueAt" />
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ScheduleAsync(video)" disabled="@Busy">@L["Schedule"]</button>
+            }
+            @if (CanPublish && video.State is "Draft" or "Approved" or "Failed" or "Cancelled" or "Scheduled")
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => Edit(video)" disabled="@Busy">@L["Edit"]</button>
+            }
+            @if (CanPublish && video.State is "Draft" or "Scheduled" or "Failed" or "PendingApproval" or "Approved")
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-secondary mud-button-small" @onclick="() => CancelAsync(video)" disabled="@Busy">@L["Cancel"]</button>
+            }
+          </div>
+        </article>
+      }
+    }
+  </section>
+</div>
+
+@code {
+  private ReadinessDto? _readiness;
+  private VideoPage? _videos;
+  private List<AccountDto> _accounts = [];
+  private VideoDto? _editing;
+  private Guid _accountId;
+  private string _storyId = "", _title = "", _source = "", _tags = "", _privacy = "private", _unit = "", _description = "";
+  private bool _forKids;
+  private DateTime _dueAt = DateTime.Now.AddHours(1);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    _readiness = await Api.GetReadinessAsync();
+    _accounts = [.. (await Api.ListAccountsAsync()).Where(a => (a.Network == "youtube" || a.Network == "tiktok") && a.Status == "Connected")];
+    if (_accountId == Guid.Empty && _accounts.Count > 0) _accountId = _accounts[0].Id;
+    _videos = await Api.ListVideosAsync(1, 50);
+  });
+
+  private VideoRequest Build() => new()
+  {
+    StoryId = _storyId.Trim(), AccountId = _accountId, Title = _title, Description = _description, SourceRef = _source, Privacy = _privacy,
+    MadeForKids = _forKids, Tags = [.. _tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+    UnitId = Guid.TryParse(_unit, out var unit) ? unit : null
+  };
+
+  private async Task SaveAsync()
+  {
+    var edit = _editing;
+    await RunAsync(async () =>
+    {
+      if (edit is null) await Api.CreateVideoDraftAsync(Build());
+      else await Api.UpdateVideoAsync(edit.PostId, Build());
+    }, async () =>
+    {
+      await MudTail.ToastAsync(L["The draft is saved."], "success");
+      StopEditing();
+      await LoadAsync();
+    });
+  }
+
+  private void Edit(VideoDto video)
+  {
+    _editing = video;
+    _accountId = video.AccountId; _storyId = video.StoryId; _title = video.Title; _source = video.SourceRef; _description = video.Description;
+    _tags = string.Join(", ", video.Tags); _privacy = video.Privacy; _forKids = video.MadeForKids; _unit = video.UnitId?.ToString() ?? "";
+  }
+
+  private void StopEditing()
+  {
+    _editing = null;
+    _storyId = _title = _source = _tags = _description = _unit = "";
+    _privacy = "private"; _forKids = false;
+  }
+
+  private Task SubmitAsync(VideoDto video) => RunAsync(async () => await Api.SubmitPostAsync(video.PostId), LoadAsync);
+  private Task SendAsync(VideoDto video) => RunAsync(async () => await Api.SendPostAsync(video.PostId, new SendRequest()), LoadAsync);
+  private Task ScheduleAsync(VideoDto video) => RunAsync(async () => await Api.SchedulePostAsync(video.PostId, new ScheduleRequest { DueAt = new DateTimeOffset(_dueAt) }), LoadAsync);
+  private Task CancelAsync(VideoDto video) => RunAsync(async () => await Api.CancelPostAsync(video.PostId), LoadAsync);
+
+  private string PrivacyName(string privacy) => privacy switch { "public" => L["Public"], "unlisted" => L["Unlisted"], _ => L["Private"] };
+}

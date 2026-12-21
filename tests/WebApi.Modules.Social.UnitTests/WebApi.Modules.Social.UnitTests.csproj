@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests: Core (the teaser text, the aggregates' rules), the network providers over hand-written fake HTTP answers
+       (no network), the sign-in, and the route table's permissions. No database, no host. -->
+
+  <ItemGroup>
+    <PackageReference Include="Carter" Version="10.0.0" />
+    <!-- The providers and the routes use ASP.NET Core types (IHttpClientFactory, logging, endpoints). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WebApi.Modules.Social.Core\WebApi.Modules.Social.Core.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Social.UseCases\WebApi.Modules.Social.UseCases.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Social.Infrastructure\WebApi.Modules.Social.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Social.Web\WebApi.Modules.Social.Web.csproj" />
+  </ItemGroup>
+
+</Project>

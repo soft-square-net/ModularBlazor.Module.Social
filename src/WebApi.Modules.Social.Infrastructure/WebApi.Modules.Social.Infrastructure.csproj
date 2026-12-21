@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    Infrastructure: the tenant DbContext (Data/SocialDbContext.cs), the entity mappings (Data/Config), the migrations (one
+    set per engine, Data/Migrations/<Provider>), and the network providers (Networks/: Telegram, Facebook) and the gateway
+    reads (Http/: Content's public API) behind the ports UseCases declares. References Core, and UseCases for those ports.
+    The Module SDK compiles it against WebApi.Data (EF Core, TenantDbContext, repositories), provided by the host, and
+    makes it loadable on its own (EnableDynamicLoading), which dotnet-ef needs to add migrations to this project.
+    It is not the entry assembly: WebApi.Modules.Social.Web is.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\WebApi.Modules.Social.Core\WebApi.Modules.Social.Core.csproj" />
+    <ProjectReference Include="..\WebApi.Modules.Social.UseCases\WebApi.Modules.Social.UseCases.csproj" />
+    <PackageReference Include="soft.square.net.Organization.Contracts" Version="1.0.0-preview.3" />
+  </ItemGroup>
+
+</Project>
