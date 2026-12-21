@@ -1,0 +1,69 @@
+# Social: providers, flows and security
+
+## One interface per network
+
+`ISocialNetwork` (UseCases/Networks) is the only thing the use cases know about a network:
+
+| Member | Meaning |
+| --- | --- |
+| `Key` | `telegram` or `facebook` |
+| `Limit(withImage)` / `Measure(text, link)` | the network's limit and how it counts a post (by code point, never `string.Length`) |
+| `ConnectAsync` | checks the credential and target, returns the account the network knows |
+| `PublishAsync` | one post; returns the network's id and link |
+| `DeleteAsync` | takes a post down |
+
+A provider holds no state and no secret. The use case reveals the token from the vault for the one call and hands it in.
+A provider never throws for an HTTP error: it returns a `NetworkError` of kind `Token` (reconnect), `Rejected` (this
+request will fail again), `RateLimited` (with retry-after) or `Unavailable` (try again). Messages hold no token, address
+or response body.
+
+### Telegram (Bot API)
+
+Credentials: bot token (from BotFather) and the channel (`@name` or `-100…` id). Connect calls `getMe`, `getChat` and
+`getChatMember` and requires the bot to be an administrator that may post. A post is `sendPhoto` (caption up to 1024) or
+`sendMessage` (up to 4096) in HTML mode: the text is escaped, the link is one anchor on its own line (so an Arabic text and
+a left-to-right address never mix). If Telegram cannot use the photo the post goes out as a message. The token is in the
+request path, so the HttpClient's own logging is removed and errors are redacted.
+
+### Facebook Page (Graph API)
+
+Credentials: a Page access token obtained by the OAuth flow below. A post is `POST /{page}/feed` with `message` and `link`
+(the card's image comes from the story's Open Graph tags, which Seo checks) or, with `PostMode=photo`, `POST /{page}/photos`
+with the lead image and the text and link as caption. The token goes in the `Authorization: Bearer` header, never in an
+address. Base addresses and the Graph version are settings.
+
+**OAuth flow** (the browser redirect carries no bearer token, so the callback is a page of the Blazor client):
+
+1. `POST /accounts/facebook/start`: the server stores a state and a PKCE verifier (the verifier in the vault) and returns the
+   Facebook dialog address (state, S256 challenge, scopes). Gated by the legal-entity check.
+2. The user signs in at Facebook and chooses permissions; Facebook redirects to `/social/oauth/facebook` (the client page).
+3. The page posts `code` and `state` to `POST /accounts/facebook/complete` as the signed-in user. The server checks the state
+   belongs to that user and is fresh (15 minutes), exchanges the code with the verifier (the app secret in a POST body),
+   swaps it for a long-lived token and lists the user's Pages. One Page is connected at once; several are returned for
+   `POST /accounts/facebook/page`. The user token and the verifier are forgotten afterwards.
+
+## Post now
+
+`GET /teaser` reads the story through Content's public API (`/api/content/public/{id}?culture=`), builds the text from the
+title (right-to-left safe: a mixed-direction title is wrapped in directional isolates, stray bidi overrides are removed) and
+returns the absolute link, the lead image and each network's count against its limit. The editor may change the text.
+`POST /posts` reads the story again (link and image are never taken from the caller), checks the account and the poster
+list, and sends.
+
+**Idempotency.** The key is `storyId|revision|network|accountId` with a unique index per tenant. The same story version to
+the same account: the first post is returned (`alreadySent`) and nothing is sent; a `Failed` post is retried on the same row
+(`attempts` counts); one that is `Posting` is a conflict. A new live version of the story is a new post.
+
+## Secrets
+
+- Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever
+  returns a token or a reference (`hasToken` only).
+- The Meta app id and secret are platform settings (placeholders in the manifest, set them in the host).
+- Failure messages, logs and audit details are cleaned with `Redact.Secrets`; the tests assert that no token reaches a log,
+  an error, a DTO or a table.
+- `social.accounts.manage` is blocked while acting as another user.
+
+## Audit
+
+Every connect, disconnect, poster change, post, failure and take-down writes an `AuditEntry` (who, who acted, account,
+post, detail). Each write is its own save (not atomic with the main change).

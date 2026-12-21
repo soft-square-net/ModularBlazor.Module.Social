@@ -1,0 +1,50 @@
+using soft.square.net.WebApi.Modules.Social.Core.Accounts;
+using soft.square.net.WebApi.Modules.Social.Core.Posts;
+using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+
+namespace soft.square.net.WebApi.Modules.Social.UseCases;
+
+/// <summary>
+/// An account as the API shows it. There is no token and no reference to one: <see cref="HasToken"/> says one is stored.
+/// </summary>
+public sealed record AccountDto(Guid Id, string Network, string ExternalId, string DisplayName, string Status, bool HasToken,
+    IReadOnlyList<string> PosterIds, string ConnectedBy, DateTimeOffset ConnectedAt, string? LastError)
+{
+    public static AccountDto From(SocialAccount a) =>
+        new(a.Id, a.Network, a.ExternalId, a.DisplayName, a.Status.ToString(), a.HasSecret, a.Posters, a.ConnectedBy, a.ConnectedAt, a.LastError);
+}
+
+public sealed record PostDto(Guid Id, string StoryId, string Revision, string Culture, string Network, Guid AccountId, string? AccountName,
+    string State, string Text, string LinkUrl, string? ImageUrl, string? ExternalId, string? ExternalUrl, string? Error, int Attempts,
+    string CreatedBy, string? ActedBy, DateTimeOffset CreatedAt, DateTimeOffset? PostedAt, bool AlreadySent = false)
+{
+    public static PostDto From(SocialPost p, string? accountName = null, bool alreadySent = false) =>
+        new(p.Id, p.StoryId, p.Revision, p.Culture, p.Network, p.AccountId, accountName, p.State.ToString(), p.Text, p.LinkUrl, p.ImageUrl,
+            p.ExternalId, p.ExternalUrl, p.Error, p.Attempts, p.CreatedBy, p.ActedBy, p.CreatedAt, p.PostedAt, alreadySent);
+}
+
+public sealed record PostPage(IReadOnlyList<PostDto> Items, int Page, int PageSize, int Total);
+
+/// <summary>
+/// What a network allows for the teaser: its limit, how the network counts the original text (not string.Length), and what
+/// the post adds to the text it is counted with (Telegram counts the link too): count an edited text as its code points plus <see cref="Overhead"/>.
+/// </summary>
+public sealed record NetworkLimit(string Network, int Limit, int Used, int Overhead);
+
+public sealed record TeaserDto(string StoryId, string Culture, IReadOnlyList<string> Languages, string Title, string Text, string LinkUrl,
+    string? ImageUrl, string Revision, IReadOnlyList<NetworkLimit> Limits);
+
+public sealed record LegalEntityDto(bool IsComplete, IReadOnlyList<string> MissingFields, string? LegalNameAr, string? LegalNameEn,
+    string? ContactMailbox, string? PrivacyPolicyUrl, string? TermsUrl, string? DataDeletionUrl)
+{
+    public static LegalEntityDto From(LegalEntityStatus s) =>
+        new(s.IsComplete, s.MissingFields, s.LegalNameAr, s.LegalNameEn, s.ContactMailbox, s.PrivacyPolicyUrl, s.TermsUrl, s.DataDeletionUrl);
+}
+
+/// <summary>What the Accounts page needs: whether Connect may be used, and which networks this platform offers.</summary>
+public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, bool TelegramAvailable, bool FacebookAvailable, string? SiteBaseUrl);
+
+public sealed record FacebookStartDto(string AuthorizeUrl, string State);
+public sealed record FacebookPageDto(string Id, string Name);
+/// <summary>After the code exchange: the account when there was one Page, else the Pages to choose from (no tokens in it).</summary>
+public sealed record FacebookCompleteDto(string State, AccountDto? Connected, IReadOnlyList<FacebookPageDto> Pages);

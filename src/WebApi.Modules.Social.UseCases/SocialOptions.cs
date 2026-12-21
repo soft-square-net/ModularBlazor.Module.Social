@@ -1,0 +1,62 @@
+namespace soft.square.net.WebApi.Modules.Social.UseCases;
+
+/// <summary>
+/// Module settings (section <c>Social</c>; defaults in the manifest, changed on the Host Modules page). The Facebook app
+/// id and secret belong to the platform, not to a tenant: set them in the host's settings
+/// (<c>Modules:Settings:social:Social:Facebook:AppSecret</c>), never in this repository.
+/// </summary>
+public sealed class SocialOptions
+{
+    /// <summary>The largest page a list returns.</summary>
+    public int MaxPageSize { get; set; } = 100;
+
+    /// <summary>The gateway (this platform's API origin), where Content's public API is read as the caller.</summary>
+    public string ApiBaseUrl { get; set; } = "http://localhost:5080";
+
+    /// <summary>
+    /// The public address of the tenant's site, which the story's path is added to (<c>https://news.example.com</c>).
+    /// S1 keeps one per module; the tenant's own host list (Seo's site settings) replaces it later.
+    /// </summary>
+    public string SiteBaseUrl { get; set; } = "";
+
+    public TelegramOptions Telegram { get; set; } = new();
+    public FacebookOptions Facebook { get; set; } = new();
+    public LegalEntityOptions LegalEntity { get; set; } = new();
+}
+
+public sealed class TelegramOptions
+{
+    /// <summary>The Bot API's address; the bot token goes into the path of each call.</summary>
+    public string ApiBaseUrl { get; set; } = "https://api.telegram.org";
+}
+
+public sealed class FacebookOptions
+{
+    /// <summary>The platform's Meta app. Empty: Facebook cannot be connected in this deployment.</summary>
+    public string AppId { get; set; } = "";
+    /// <summary>The app secret. Write-only: read by the OAuth code exchange, never returned or logged.</summary>
+    public string AppSecret { get; set; } = "";
+    /// <summary>
+    /// Where Facebook sends the browser after the sign-in: a page of the Blazor client (<c>https://host/social/oauth/facebook</c>),
+    /// which hands the code and state to the API as the signed-in user. Must be listed in the Meta app.
+    /// </summary>
+    public string RedirectUri { get; set; } = "";
+    public string GraphBaseUrl { get; set; } = "https://graph.facebook.com";
+    public string DialogBaseUrl { get; set; } = "https://www.facebook.com";
+    /// <summary>The Graph API version, in one place. Check it against Meta's changelog before each release.</summary>
+    public string ApiVersion { get; set; } = "v23.0";
+    public string Scopes { get; set; } = "pages_show_list,pages_read_engagement,pages_manage_posts";
+    /// <summary><c>link</c>: a link post (the image comes from the page's Open Graph tags); <c>photo</c>: the lead image as a photo post with the link in its caption.</summary>
+    public string PostMode { get; set; } = "link";
+
+    public bool Configured => AppId.Length > 0 && AppSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+public sealed class LegalEntityOptions
+{
+    /// <summary>
+    /// The stub reader's answer while Organization's legal-entity contract is not here yet: true means "complete". Set false to
+    /// see the Connect buttons gated.
+    /// </summary>
+    public bool StubComplete { get; set; } = true;
+}

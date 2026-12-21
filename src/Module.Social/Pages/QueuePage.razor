@@ -1,0 +1,164 @@
+@page "/social/queue"
+@inherits SocialPageBase
+
+@*
+  The history of what was posted: when, to which account, the text as it was sent, the state (sending, posted, failed,
+  deleted), the network's link and, for a failed post, why. A failed post is tried again from Post now (same story, same
+  account: it is the same post, never a second one); a posted one can be deleted on the network.
+*@
+
+<PageHeader Title="@L["Posts"]" />
+
+<div class="mud-container social-page">
+  <header class="social-header">
+    <p class="mud-typography mud-typography-body1 social-muted">@L["The stories sent to social networks, and how each one went."]</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <div class="social-actions">
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="social-q-state">@L["State"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="social-q-state" class="mud-input-slot" @bind="_state" @bind:after="FilterAsync">
+            <option value="">@L["All"]</option>
+            @foreach (var state in new[] { "Posted", "Failed", "Posting", "Deleted" })
+            {
+              <option value="@state">@Chip(state).Text</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="social-q-network">@L["Network"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="social-q-network" class="mud-input-slot" @bind="_network" @bind:after="FilterAsync">
+            <option value="">@L["All"]</option>
+            <option value="telegram">Telegram</option>
+            <option value="facebook">@L["Facebook Page"]</option>
+          </select>
+        </div>
+      </div>
+      @if (CanPublish)
+      {
+        <a class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" href="social/post-now">@L["Post a story"]</a>
+      }
+    </div>
+
+    @if (_page is { Items.Count: 0 })
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["Nothing has been posted yet."]</p>
+    }
+    else if (_page is not null)
+    {
+      <div class="social-table-scroll">
+        <table class="social-table">
+          <thead>
+            <tr><th>@L["When"]</th><th>@L["Account"]</th><th>@L["Text"]</th><th>@L["State"]</th><th>@L["By"]</th><th></th></tr>
+          </thead>
+          <tbody>
+            @foreach (var post in _page.Items)
+            {
+              var chip = Chip(post.State);
+              <tr>
+                <td>@When(post.PostedAt ?? post.CreatedAt)</td>
+                <td>@NetworkName(post.Network)<br /><bdi>@post.AccountName</bdi></td>
+                <td>
+                  <div dir="auto"><bdi>@post.Text</bdi></div>
+                  <div class="social-link mud-typography mud-typography-caption social-muted">@post.LinkUrl</div>
+                </td>
+                <td>
+                  <span class="social-chip social-chip-@chip.Tone">@chip.Text</span>
+                  @if (post.Attempts > 1) { <span class="social-muted"> ×@post.Attempts</span> }
+                  @if (post.Error is not null)
+                  {
+                    <div class="mud-typography mud-typography-caption social-error"><bdi>@post.Error</bdi></div>
+                  }
+                </td>
+                <td>@Who(post.CreatedBy)@(post.ActedBy is null ? "" : " (" + Who(post.ActedBy) + ")")</td>
+                <td>
+                  <span class="social-row-actions">
+                    @if (post.ExternalUrl is not null && post.State == "Posted")
+                    {
+                      <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@post.ExternalUrl" target="_blank" rel="noopener noreferrer">@L["Open"]</a>
+                    }
+                    @if (CanPublish && post.State == "Failed")
+                    {
+                      <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@("social/post-now/" + Uri.EscapeDataString(post.StoryId) + "?culture=" + Uri.EscapeDataString(post.Culture))">@L["Try again"]</a>
+                    }
+                    @if (CanPublish && post.State == "Posted")
+                    {
+                      @if (_confirming == post.Id)
+                      {
+                        <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" @onclick="() => DeleteAsync(post)" disabled="@Busy">@L["Yes, delete it"]</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => _confirming = null">@L["Cancel"]</button>
+                      }
+                      else
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _confirming = post.Id" disabled="@Busy">@L["Delete on the network"]</button>
+                      }
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="social-actions">
+        <span class="social-muted">@string.Format(L["{0} posts"], _page.Total)</span>
+        @if (_number > 1)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@Busy">@L["Previous"]</button>
+        }
+        @if (_number * PageSize < _page.Total)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@Busy">@L["Next"]</button>
+        }
+      </div>
+    }
+    else if (Busy)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["Loading…"]</p>
+    }
+  </section>
+</div>
+
+@code {
+  private const int PageSize = 20;
+
+  private PostPage? _page;
+  private int _number = 1;
+  private string _state = "";
+  private string _network = "";
+  private Guid? _confirming;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    _page = await Api.ListPostsAsync(_number, PageSize, _network.Length > 0 ? _network : null, _state.Length > 0 ? _state : null);
+    await LoadNamesAsync(_page.Items.SelectMany(p => new[] { p.CreatedBy, p.ActedBy }));
+  });
+
+  private Task FilterAsync() { _number = 1; return LoadAsync(); }
+
+  private Task GoAsync(int number) { _number = number; return LoadAsync(); }
+
+  private async Task DeleteAsync(PostDto post)
+  {
+    _confirming = null;
+    await RunAsync(async () => await Api.DeletePostAsync(post.Id), async () =>
+    {
+      await MudTail.ToastAsync(L["The post is deleted on the network."], "success");
+      await LoadAsync();
+    });
+  }
+}

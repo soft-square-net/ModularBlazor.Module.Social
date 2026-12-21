@@ -1,0 +1,86 @@
+@page "/social/oauth/facebook"
+@inherits SocialPageBase
+
+@*
+  Where Facebook sends the browser back after the sign-in (the platform app's redirect address). It hands the code and the
+  state in the address to the API as the signed-in user: the API checks the state (single use, short lived, the same
+  user and tenant that started it) and keeps the tokens on the server. A user who manages several Pages chooses one here.
+*@
+
+<PageHeader Title="@L["Connect Facebook"]" />
+
+<div class="mud-container social-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (!string.IsNullOrEmpty(FacebookError))
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@L["Facebook did not let you in:"] <bdi>@FacebookError</bdi></p>
+  }
+  else if (_pages is { Count: > 0 })
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Choose the Page"]</h2>
+      <ul class="social-list">
+        @foreach (var fbPage in _pages)
+        {
+          <li>
+            <label><input type="radio" name="social-page" checked="@(_chosen == fbPage.Id)" @onchange="() => _chosen = fbPage.Id" /> <bdi>@fbPage.Name</bdi></label>
+          </li>
+        }
+      </ul>
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SelectAsync" disabled="@(Busy || _chosen is null)">@L["Connect this Page"]</button>
+      </div>
+    </section>
+  }
+  else if (_done)
+  {
+    <p class="mud-typography mud-typography-body1" role="status">@L["The Page is connected."]</p>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["Finishing the sign-in…"]</p>
+  }
+
+  <div class="social-actions">
+    <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="social/accounts">@L["Back to the accounts"]</a>
+  </div>
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+  [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+  [SupplyParameterFromQuery(Name = "error_description")] public string? FacebookError { get; set; }
+  [SupplyParameterFromQuery(Name = "error")] public string? FacebookErrorCode { get; set; }
+
+  private IReadOnlyList<FacebookPageDto>? _pages;
+  private string? _chosen;
+  private bool _done;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    if (FacebookError is null && FacebookErrorCode is not null) FacebookError = FacebookErrorCode;
+    if (!string.IsNullOrEmpty(FacebookError)) { StateHasChanged(); return; }
+    if (string.IsNullOrEmpty(Code) || string.IsNullOrEmpty(State))
+    {
+      Error = L["The sign-in did not come back with a code. Start it again from the accounts page."];
+      StateHasChanged();
+      return;
+    }
+    await RunAsync(async () => Apply(await Api.CompleteFacebookAsync(new CompleteFacebookRequest { Code = Code, State = State })));
+  }
+
+  private Task SelectAsync() =>
+    RunAsync(async () => Apply(await Api.SelectFacebookPageAsync(new SelectFacebookPageRequest { State = State ?? "", PageId = _chosen ?? "" })));
+
+  private void Apply(FacebookCompleteDto answer)
+  {
+    _pages = answer.Pages.Count > 0 ? [.. answer.Pages] : null;
+    _done = answer.Connected is not null;
+    if (_done) Nav.NavigateTo("social/accounts");
+  }
+}

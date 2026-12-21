@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The Blazor client module of Social, loaded by ModularBlazor.BlzWebClient: the Accounts page (connect and disconnect
+    Telegram and Facebook, status), the Queue page (the history of posts and their result) and the Post now page (an
+    editable teaser of a published story, sent to one account), over the module's API, in Arabic (default, right to left)
+    and English (i18n/ar.json, embedded; the English texts are the keys).
+
+    Shipped as soft.square.net.Module.Social.dll alone (the client part of the module). The API client is its own
+    hidden client module (WebApi.Modules.Social.Client, listed in Dependencies): referenced here to compile, never
+    copied (Private=false). The host provides ModularBlazor.Abstractions (the Module SDK), Microsoft.Extensions.Http
+    and the WebAssembly authentication package.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\WebApi.Modules.Social.Client\WebApi.Modules.Social.Client.csproj" Private="false" />
+  </ItemGroup>
+
+  <!--
+    The Post now page counts a teaser as the server does (by code point, not string.Length), with the very code Core uses,
+    compiled in here under its own namespace: Core itself is a server layer and never ships to the browser.
+  -->
+  <ItemGroup>
+    <Compile Include="..\WebApi.Modules.Social.Core\Text\TeaserText.cs" Link="Counting\TeaserText.cs" />
+  </ItemGroup>
+
+  <!-- The translations ship inside the module, under the names the host's localizer looks for. -->
+  <ItemGroup>
+    <Content Remove="i18n/**" />
+    <None Remove="i18n/**" />
+    <EmbeddedResource Include="i18n/*.json" LogicalName="i18n/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

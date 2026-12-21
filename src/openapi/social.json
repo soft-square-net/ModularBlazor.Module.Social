@@ -1,0 +1,966 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Social",
+    "description": "Social networks for the newsroom: connect the tenant's Telegram channel and Facebook Page, post a published story to them with an editable teaser, and keep the result.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/social/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The tenant's connected accounts (a token is never returned).",
+        "operationId": "Social_ListAccounts",
+        "parameters": [
+          {
+            "name": "includeDisconnected",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/telegram": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect a Telegram channel with its bot token.",
+        "operationId": "Social_ConnectTelegram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectTelegramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/start": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Start the Facebook sign-in (state and PKCE kept on the server).",
+        "operationId": "Social_StartFacebook",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/complete": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Finish the Facebook sign-in: connects the Page, or lists the Pages to choose from.",
+        "operationId": "Social_CompleteFacebook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteFacebookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/facebook/select": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Connect the chosen Facebook Page.",
+        "operationId": "Social_SelectFacebookPage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectFacebookPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacebookCompleteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/{id}/posters": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Choose who may post to the account.",
+        "operationId": "Social_SetPosters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPostersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/accounts/{id}": {
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Disconnect an account and forget its token.",
+        "operationId": "Social_DisconnectAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/social/readiness": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Whether accounts may be connected, and which networks are available.",
+        "operationId": "Social_GetReadiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "One page of the posts sent, newest first.",
+        "operationId": "Social_ListPosts",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "storyId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Send the (edited) teaser of a published story to one account now.",
+        "operationId": "Social_PostNow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostNowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/posts/{id}": {
+      "delete": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Delete a post on the network.",
+        "operationId": "Social_DeletePost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/social/teaser": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "The teaser (title, link, lead image) of a published story, to edit before posting.",
+        "operationId": "Social_PreviewTeaser",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeaserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDto": {
+        "required": [
+          "id",
+          "network",
+          "externalId",
+          "displayName",
+          "status",
+          "hasToken",
+          "posterIds",
+          "connectedBy",
+          "connectedAt",
+          "lastError"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "posterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "connectedBy": {
+            "type": "string"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CompleteFacebookRequest": {
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectTelegramRequest": {
+        "required": [
+          "botToken",
+          "channelId"
+        ],
+        "type": "object",
+        "properties": {
+          "botToken": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          }
+        }
+      },
+      "FacebookCompleteDto": {
+        "required": [
+          "state",
+          "connected",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "connected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacebookPageDto"
+            }
+          }
+        }
+      },
+      "FacebookPageDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FacebookStartDto": {
+        "required": [
+          "authorizeUrl",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "LegalEntityDto": {
+        "required": [
+          "isComplete",
+          "missingFields",
+          "legalNameAr",
+          "legalNameEn",
+          "contactMailbox",
+          "privacyPolicyUrl",
+          "termsUrl",
+          "dataDeletionUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "isComplete": {
+            "type": "boolean"
+          },
+          "missingFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "legalNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "privacyPolicyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "termsUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dataDeletionUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NetworkLimit": {
+        "required": [
+          "network",
+          "limit",
+          "used",
+          "overhead"
+        ],
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overhead": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PostDto": {
+        "required": [
+          "id",
+          "storyId",
+          "revision",
+          "culture",
+          "network",
+          "accountId",
+          "accountName",
+          "state",
+          "text",
+          "linkUrl",
+          "imageUrl",
+          "externalId",
+          "externalUrl",
+          "error",
+          "attempts",
+          "createdBy",
+          "actedBy",
+          "createdAt",
+          "postedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "actedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "postedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "alreadySent": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "PostNowRequest": {
+        "required": [
+          "storyId",
+          "culture",
+          "accountId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "includeImage": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "PostPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReadinessDto": {
+        "required": [
+          "legalEntity",
+          "canConnect",
+          "telegramAvailable",
+          "facebookAvailable",
+          "siteBaseUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "legalEntity": {
+            "$ref": "#/components/schemas/LegalEntityDto"
+          },
+          "canConnect": {
+            "type": "boolean"
+          },
+          "telegramAvailable": {
+            "type": "boolean"
+          },
+          "facebookAvailable": {
+            "type": "boolean"
+          },
+          "siteBaseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SelectFacebookPageRequest": {
+        "required": [
+          "state",
+          "pageId"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "pageId": {
+            "type": "string"
+          }
+        }
+      },
+      "SetPostersRequest": {
+        "required": [
+          "userIds"
+        ],
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TeaserDto": {
+        "required": [
+          "storyId",
+          "culture",
+          "languages",
+          "title",
+          "text",
+          "linkUrl",
+          "imageUrl",
+          "revision",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "storyId": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkLimit"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Accounts"
+    },
+    {
+      "name": "Posts"
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+@page "/social/accounts"
+@inherits SocialPageBase
+
+@*
+  The tenant's accounts: connect a Telegram channel (bot token and channel; the token is written once and never shown again)
+  or a Facebook Page (the sign-in at Facebook, then the Page), see their status, and disconnect. The Connect buttons stay off
+  until the organisation's legal data is complete (the platform's apps are reviewed with it).
+*@
+
+<PageHeader Title="@L["Social accounts"]" />
+
+<div class="mud-container social-page">
+  <header class="social-header">
+    <p class="mud-typography mud-typography-body1 social-muted">
+      @L["The newsroom's accounts on social networks. A story is posted to the accounts connected here, by the people allowed to post to each."]
+    </p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+
+  @if (_readiness is { CanConnect: false })
+  {
+    <p class="mud-typography mud-typography-body2 social-alert" role="status">
+      @L["Connecting accounts is off until the organisation's legal data is complete. Missing:"]
+      @string.Join(L[", "], _readiness.LegalEntity.MissingFields.Select(f => L[Model.MissingFields.Text(f)].Value))
+      @L["Fill it in under Organization, then come back."]
+    </p>
+  }
+
+  @if (CanManage)
+  {
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">Telegram</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["Create a bot with BotFather, add it to your channel as an administrator who may post, then paste its token here. The token is stored protected and is never shown again."]
+      </p>
+      <form autocomplete="off" @onsubmit="ConnectTelegramAsync" @onsubmit:preventDefault>
+        <div class="social-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="social-tg-token">@L["Bot token"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense">
+              <input id="social-tg-token" class="mud-input-slot" type="password" dir="ltr" autocomplete="new-password" spellcheck="false" maxlength="200" @bind="_botToken" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="social-tg-channel">@L["Channel"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense">
+              <input id="social-tg-channel" class="mud-input-slot" dir="ltr" placeholder="@@my_channel" maxlength="64" @bind="_channel" />
+            </div>
+            <div class="mud-input-helper-text">@L["The channel's @username, or its numeric id (-100…)."]</div>
+          </div>
+        </div>
+        <div class="social-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+                  disabled="@(Busy || !_canConnect || !_telegramAvailable)">@L["Connect Telegram"]</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 social-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Facebook Page"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["You sign in at Facebook and choose the Page. The platform's Facebook app asks for permission to post to it; the Page's access token is stored protected and is never shown."]
+      </p>
+      @if (_readiness is { FacebookAvailable: false })
+      {
+        <p class="mud-typography mud-typography-body2 social-alert" role="status">@L["Facebook is not set up on this platform yet (the platform's Facebook app)."]</p>
+      }
+      <div class="social-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ConnectFacebookAsync"
+                disabled="@(Busy || !_canConnect || !_facebookAvailable)">@L["Connect Facebook"]</button>
+      </div>
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 social-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Connected accounts"]</h2>
+    @if (_accounts is null)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["Loading…"]</p>
+    }
+    else if (_accounts.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 social-muted">@L["No accounts yet."]</p>
+    }
+    else
+    {
+      <div class="social-table-scroll">
+        <table class="social-table">
+          <thead>
+            <tr><th>@L["Network"]</th><th>@L["Account"]</th><th>@L["Status"]</th><th>@L["Token"]</th><th>@L["Connected by"]</th><th></th></tr>
+          </thead>
+          <tbody>
+            @foreach (var account in _accounts)
+            {
+              var chip = Chip(account.Status);
+              <tr>
+                <td>@NetworkName(account.Network)</td>
+                <td><bdi>@account.DisplayName</bdi></td>
+                <td>
+                  <span class="social-chip social-chip-@chip.Tone">@chip.Text</span>
+                  @if (account.LastError is not null)
+                  {
+                    <div class="mud-typography mud-typography-caption social-error"><bdi>@account.LastError</bdi></div>
+                  }
+                </td>
+                <td>@(account.HasToken ? L["Stored (hidden)"] : "—")</td>
+                <td>@Who(account.ConnectedBy) <span class="social-muted">@When(account.ConnectedAt)</span></td>
+                <td>
+                  @if (CanManage && account.Status != "Disconnected")
+                  {
+                    <span class="social-row-actions">
+                      @if (_confirming == account.Id)
+                      {
+                        <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" @onclick="() => DisconnectAsync(account)" disabled="@Busy">@L["Yes, disconnect"]</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => _confirming = null">@L["Cancel"]</button>
+                      }
+                      else
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _confirming = account.Id" disabled="@Busy">@L["Disconnect"]</button>
+                      }
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@code {
+  private ReadinessDto? _readiness;
+  private IReadOnlyList<AccountDto>? _accounts;
+  private string? _botToken;
+  private string? _channel;
+  private Guid? _confirming;
+
+  private bool _canConnect => _readiness?.CanConnect == true;
+  private bool _telegramAvailable => _readiness?.TelegramAvailable == true;
+  private bool _facebookAvailable => _readiness?.FacebookAvailable == true;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    _readiness = await Api.GetReadinessAsync();
+    _accounts = await Api.ListAccountsAsync();
+    await LoadNamesAsync(_accounts.Select(a => a.ConnectedBy));
+  });
+
+  private async Task ConnectTelegramAsync()
+  {
+    var token = _botToken;
+    var ok = await RunAsync(async () => await Api.ConnectTelegramAsync(new ConnectTelegramRequest { BotToken = token?.Trim() ?? "", ChannelId = _channel?.Trim() ?? "" }),
+      async () =>
+      {
+        await MudTail.ToastAsync(L["The channel is connected."], "success");
+        await LoadAsync();
+      });
+    _botToken = null; // write-only: the box never keeps it, whatever the answer
+    if (ok) _channel = null;
+  }
+
+  private Task ConnectFacebookAsync() => RunAsync(async () =>
+  {
+    var start = await Api.StartFacebookAsync();
+    Nav.NavigateTo(start.AuthorizeUrl, forceLoad: true); // to Facebook; it comes back to /social/oauth/facebook
+  });
+
+  private async Task DisconnectAsync(AccountDto account)
+  {
+    _confirming = null;
+    await RunAsync(async () => await Api.DisconnectAccountAsync(account.Id), async () =>
+    {
+      await MudTail.ToastAsync(L["The account is disconnected and its token forgotten."], "success");
+      await LoadAsync();
+    });
+  }
+}

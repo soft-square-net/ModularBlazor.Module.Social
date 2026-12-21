@@ -1,0 +1,45 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Contracts;
+using soft.square.net.WebApi.Modules.Social.UseCases;
+using soft.square.net.WebApi.Modules.Social.Web.Configurations;
+
+namespace soft.square.net.WebApi.Modules.Social.Web;
+
+/// <summary>
+/// The Social module: its manifest (id, name, version, route prefix, default settings, permissions) and its services.
+/// Phase S1: connect a Telegram channel or a Facebook Page, and post a published story to it by hand ("Post now"), with
+/// the result kept and shown. No events, no schedule yet (S2).
+/// This is the composition root (the Ardalis template's Program.cs): the runtime creates it, reads the manifest and calls
+/// <see cref="ConfigureServices"/> on the module's own container; the endpoints are in <see cref="SocialRoutes"/>, mapped
+/// under <c>/api/social</c>. Tenant data, schema "social".
+/// </summary>
+public sealed class SocialModule : IRuntimeModule
+{
+    public ModuleManifest Manifest { get; } = new("social", "Social", "0.1.0", "social")
+    {
+        Description = "Social networks for the newsroom: connect the tenant's Telegram channel and Facebook Page, post a published story to them with an editable teaser, and keep the result.",
+        DefaultSettings = new Dictionary<string, string?>
+        {
+            ["Social:MaxPageSize"] = "100",
+            ["Social:ApiBaseUrl"] = "http://localhost:5080",
+            // The public address of the tenant's site (https://news.example.com): the story's path is added to it.
+            ["Social:SiteBaseUrl"] = "",
+            ["Social:Telegram:ApiBaseUrl"] = "https://api.telegram.org",
+            // The platform's Meta app: set the three values in the host's settings; they are placeholders here, never real.
+            ["Social:Facebook:AppId"] = "",
+            ["Social:Facebook:AppSecret"] = "",
+            ["Social:Facebook:RedirectUri"] = "",
+            ["Social:Facebook:GraphBaseUrl"] = "https://graph.facebook.com",
+            ["Social:Facebook:DialogBaseUrl"] = "https://www.facebook.com",
+            ["Social:Facebook:ApiVersion"] = "v23.0",
+            ["Social:Facebook:Scopes"] = "pages_show_list,pages_read_engagement,pages_manage_posts",
+            ["Social:Facebook:PostMode"] = "link",
+            // Until Organization's legal-entity contract exists the check is a stub: "true" means complete.
+            ["Social:LegalEntity:StubComplete"] = "true"
+        },
+        Permissions = SocialPermissions.All
+    };
+
+    public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);
+}

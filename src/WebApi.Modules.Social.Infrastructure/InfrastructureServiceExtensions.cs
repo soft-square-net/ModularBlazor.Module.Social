@@ -1,0 +1,40 @@
+using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
+using soft.square.net.WebApi.Modules.Social.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.Social.Infrastructure.Networks;
+using soft.square.net.WebApi.Modules.Social.UseCases;
+using soft.square.net.WebApi.Modules.Social.UseCases.Networks;
+using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+
+namespace soft.square.net.WebApi.Modules.Social.Infrastructure;
+
+public static class InfrastructureServiceExtensions
+{
+    /// <summary>
+    /// The module's data access, in the module's own container: the tenant DbContext, and through it
+    /// <c>IRepository&lt;T&gt;</c> / <c>IReadRepository&lt;T&gt;</c> for every aggregate root, and the domain event dispatcher.
+    /// The connection comes from the tenant, so there is no connection string here. Also the network providers and the story
+    /// source behind UseCases' ports.
+    /// <para>Every HttpClient that carries a token or the caller's access token has its logging removed
+    /// (<c>RemoveAllLoggers</c>): the default handler writes the full request address, and a Telegram token is in it.</para>
+    /// </summary>
+    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
+    {
+        services.AddTenantDbContext<SocialDbContext>();
+
+        services.AddHttpClient(TelegramNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
+        services.AddHttpClient(FacebookNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
+        services.AddHttpClient(SocialGateway.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20)).RemoveAllLoggers();
+
+        services.AddScoped<ISocialNetwork, TelegramNetwork>();
+        services.AddScoped<ISocialNetwork, FacebookNetwork>();
+        services.AddScoped<IFacebookOAuth, FacebookOAuth>();
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<SocialGateway>();
+        services.AddScoped<IPublishedStorySource, ContentStorySource>();
+        services.AddScoped<ILegalEntityReader, StubLegalEntityReader>();
+        return services;
+    }
+}

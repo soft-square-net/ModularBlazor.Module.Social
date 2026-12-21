@@ -1,0 +1,83 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using soft.square.net.WebApi.Modules.Social.Core.Accounts;
+using soft.square.net.WebApi.Modules.Social.Core.Audit;
+using soft.square.net.WebApi.Modules.Social.Core.Posts;
+
+namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Config;
+
+public sealed class AccountConfiguration : IEntityTypeConfiguration<SocialAccount>
+{
+    public void Configure(EntityTypeBuilder<SocialAccount> account)
+    {
+        account.ToTable("accounts");
+        account.Property(a => a.Network).HasMaxLength(SocialAccount.NetworkLength);
+        account.Property(a => a.ExternalId).HasMaxLength(SocialAccount.ExternalIdLength);
+        account.Property(a => a.DisplayName).HasMaxLength(SocialAccount.DisplayNameLength);
+        account.Property(a => a.Status).HasConversion<int>();
+        account.Property(a => a.SecretRef).HasMaxLength(SocialAccount.SecretRefLength);
+        account.Property(a => a.PosterIds).HasMaxLength(SocialAccount.PostersLength);
+        account.Property(a => a.ConnectedBy).HasMaxLength(SocialAccount.UserIdLength);
+        account.Property(a => a.LastError).HasMaxLength(SocialAccount.ErrorLength);
+        account.Property(a => a.Version).IsConcurrencyToken();
+        account.Ignore(a => a.Posters);
+        account.Ignore(a => a.HasSecret);
+        account.Ignore(a => a.CanPublish);
+        // One row per account of a network, whatever its status (connecting it again reuses the row).
+        account.HasIndex(a => new { a.TenantId, a.Network, a.ExternalId }).IsUnique();
+    }
+}
+
+public sealed class PostConfiguration : IEntityTypeConfiguration<SocialPost>
+{
+    public void Configure(EntityTypeBuilder<SocialPost> post)
+    {
+        post.ToTable("posts");
+        post.Property(p => p.StoryId).HasMaxLength(SocialPost.StoryIdLength);
+        post.Property(p => p.Revision).HasMaxLength(SocialPost.RevisionLength);
+        post.Property(p => p.Culture).HasMaxLength(SocialPost.CultureLength);
+        post.Property(p => p.Network).HasMaxLength(SocialAccount.NetworkLength);
+        post.Property(p => p.State).HasConversion<int>();
+        post.Property(p => p.Text).HasMaxLength(SocialPost.TextLength);
+        post.Property(p => p.LinkUrl).HasMaxLength(SocialPost.UrlLength);
+        post.Property(p => p.ImageUrl).HasMaxLength(SocialPost.UrlLength);
+        post.Property(p => p.IdempotencyKey).HasMaxLength(SocialPost.KeyLength);
+        post.Property(p => p.ExternalId).HasMaxLength(SocialPost.ExternalIdLength);
+        post.Property(p => p.ExternalUrl).HasMaxLength(SocialPost.UrlLength);
+        post.Property(p => p.Error).HasMaxLength(SocialPost.ErrorLength);
+        post.Property(p => p.CreatedBy).HasMaxLength(SocialAccount.UserIdLength);
+        post.Property(p => p.ActedBy).HasMaxLength(SocialAccount.UserIdLength);
+        post.Property(p => p.Version).IsConcurrencyToken();
+        // The idempotency record: a story version goes to an account once.
+        post.HasIndex(p => new { p.TenantId, p.IdempotencyKey }).IsUnique();
+        post.HasIndex(p => new { p.TenantId, p.CreatedAt });
+        post.HasIndex(p => new { p.TenantId, p.StoryId });
+    }
+}
+
+public sealed class AuditConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> audit)
+    {
+        audit.ToTable("audit");
+        audit.Property(e => e.UserId).HasMaxLength(SocialAccount.UserIdLength);
+        audit.Property(e => e.ActorId).HasMaxLength(SocialAccount.UserIdLength);
+        audit.Property(e => e.Action).HasMaxLength(AuditEntry.ActionLength);
+        audit.Property(e => e.Detail).HasMaxLength(AuditEntry.DetailLength);
+        audit.HasIndex(e => new { e.TenantId, e.At });
+    }
+}
+
+public sealed class OAuthStateConfiguration : IEntityTypeConfiguration<OAuthState>
+{
+    public void Configure(EntityTypeBuilder<OAuthState> state)
+    {
+        state.ToTable("oauth_states");
+        state.Property(s => s.State).HasMaxLength(OAuthState.StateLength);
+        state.Property(s => s.Network).HasMaxLength(SocialAccount.NetworkLength);
+        state.Property(s => s.UserId).HasMaxLength(SocialAccount.UserIdLength);
+        state.Property(s => s.VerifierRef).HasMaxLength(SocialAccount.SecretRefLength);
+        state.Property(s => s.UserTokenRef).HasMaxLength(SocialAccount.SecretRefLength);
+        state.HasIndex(s => s.State).IsUnique();
+    }
+}

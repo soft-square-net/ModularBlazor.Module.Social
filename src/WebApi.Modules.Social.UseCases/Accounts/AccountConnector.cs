@@ -1,0 +1,59 @@
+using soft.square.net.WebApi.Modules.Social.Core;
+using soft.square.net.WebApi.Modules.Social.Core.Accounts;
+using soft.square.net.WebApi.Modules.Social.Core.Audit;
+using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+
+namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
+
+/// <summary>
+/// Connects an account: asks the network to confirm it, keeps the token in the vault (write-only), saves the account and
+/// audits it. Connecting the same account again replaces its token. Shared by the Telegram and Facebook use cases.
+/// </summary>
+public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit,
+    IAccessScopes access, TimeProvider clock, ILegalEntityReader legal)
+{
+    /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
+    public async Task<Result> CheckReadyAsync(CancellationToken ct)
+    {
+        var status = await legal.GetStatusAsync(ct);
+        return status.IsComplete
+            ? Result.Success()
+            : Result.Conflict($"The organisation's legal data is not complete (missing: {string.Join(", ", status.MissingFields)}). Fill it in before connecting an account.");
+    }
+
+    public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
+        var ready = await CheckReadyAsync(ct);
+        if (!ready.IsSuccess) return ready.As<AccountDto>();
+
+        var provider = networks.Get(network);
+        if (provider is null) return Result<AccountDto>.Invalid(new ValidationError($"The network '{network}' is not available."));
+
+        var confirmed = await provider.ConnectAsync(new ConnectRequest(credential, target), ct);
+        if (!confirmed.Ok) return confirmed.Error!.ToResult<AccountDto>();
+        var found = confirmed.Value!;
+
+        var now = clock.GetUtcNow();
+        var existing = await accounts.FirstOrDefaultAsync(new AccountByExternalIdSpec(network, found.ExternalId), ct);
+        SocialAccount account;
+        if (existing is null)
+        {
+            var id = Guid.NewGuid();
+            var reference = await secrets.StoreTokenAsync(id, credential, ct);
+            account = SocialAccount.Connect(id, network, found.ExternalId, found.DisplayName, reference, me, now);
+            await accounts.AddAsync(account, ct);
+        }
+        else
+        {
+            var reference = await secrets.StoreTokenAsync(existing.Id, credential, ct);
+            var old = existing.Reconnect(found.DisplayName, reference, me, now);
+            await accounts.UpdateAsync(existing, ct);
+            if (old is not null && old != reference) await secrets.ForgetTokenAsync(existing.Id, old, ct);
+            account = existing;
+        }
+
+        await audit.RecordAsync(AuditActions.AccountConnected, account.Id, null, $"{network}: {account.DisplayName}", ct);
+        return AccountDto.From(account);
+    }
+}

@@ -1,0 +1,33 @@
+using Carter;
+using Accounts = soft.square.net.WebApi.Modules.Social.Web.Accounts;
+using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
+
+namespace soft.square.net.WebApi.Modules.Social.Web;
+
+/// <summary>
+/// The module's route table, and its only Carter module (the runtime maps the Carter modules of the entry assembly, under
+/// <c>/api/social</c>). Every endpoint is listed here once. A new endpoint: add its file under the resource folder, then one
+/// line here.
+/// </summary>
+public sealed class SocialRoutes : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        // Problem details for domain rules and lost races, on the module's own group (module code, unloads with it).
+        var accounts = app.MapGroup("/accounts").WithTags("Accounts").AddEndpointFilter<SocialProblemsFilter>();
+        Accounts.GetReadiness.Map(app.MapGroup("/readiness").WithTags("Accounts").AddEndpointFilter<SocialProblemsFilter>());
+        Accounts.List.Map(accounts);
+        Accounts.ConnectTelegram.Map(accounts);
+        Accounts.StartFacebook.Map(accounts);
+        Accounts.CompleteFacebook.Map(accounts);
+        Accounts.SelectFacebookPage.Map(accounts);
+        Accounts.SetPosters.Map(accounts);
+        Accounts.Disconnect.Map(accounts);
+
+        var posts = app.MapGroup("/posts").WithTags("Posts").AddEndpointFilter<SocialProblemsFilter>();
+        Posts.PreviewTeaser.Map(app.MapGroup("/teaser").WithTags("Posts").AddEndpointFilter<SocialProblemsFilter>());
+        Posts.List.Map(posts);
+        Posts.PostNow.Map(posts);
+        Posts.Delete.Map(posts);
+    }
+}
