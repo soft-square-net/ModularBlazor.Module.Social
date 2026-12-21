@@ -158,5 +158,17 @@
   "Cancel the post": "إلغاء المنشور",
   "The post was sent.": "تم إرسال المنشور.",
   "The post is scheduled.": "تمت جدولة المنشور.",
-  "The post is cancelled.": "تم إلغاء المنشور."
+  "The post is cancelled.": "تم إلغاء المنشور.",
+  "Waiting for approval": "بانتظار الموافقة",
+  "Approved": "تمت الموافقة",
+  "An approver decides it under My work.": "يقرّر المعتمِد في صفحة «عملي».",
+  "Approved by": "وافق عليه",
+  "Rejected": "مرفوض",
+  "Submit for approval": "أرسل للموافقة",
+  "The post is waiting for approval.": "المنشور بانتظار الموافقة.",
+  "Its drafts need an approver's approval before they can be sent": "تحتاج مسوداتها إلى موافقة معتمِد قبل إرسالها",
+  "The person who submitted a draft may also approve it": "يجوز لمن أرسل المسودة أن يوافق عليها أيضًا",
+  "Approval": "الموافقة",
+  "Needed": "مطلوبة",
+  "Not needed": "غير مطلوبة"
 }

@@ -8,9 +8,13 @@ using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using soft.square.net.WebApi.Modules.Social.Core.Rules;
+using soft.square.net.WebApi.Modules.Social.UseCases.Approval;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Workflows;
 using soft.square.net.WebApi.Modules.Social.UseCases.Events;
 using soft.square.net.WebApi.Modules.Social.UseCases.Rules;
 using soft.square.net.WebApi.Modules.Social.UseCases.Scheduling;
+using soft.square.net.WebApi.Modules.Social.Infrastructure.Approval;
 using soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Social.IntegrationTests.Data;
 using soft.square.net.WebApi.Modules.Social.UseCases;
@@ -95,6 +99,19 @@ public sealed class FakeFacebookOAuth : IFacebookOAuth
         Task.FromResult(NetworkOutcome<IReadOnlyList<FacebookPage>>.Success(Pages));
 }
 
+/// <summary>The outbox, as far as a test sees it: what the module announced.</summary>
+public sealed class FakeEvents : IIntegrationEvents
+{
+    public List<IntegrationEnvelope> Published { get; } = [];
+    public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+    {
+        var envelope = new IntegrationEnvelope(Guid.NewGuid(), type, "acme", subject, DateTimeOffset.UtcNow, "c", "social",
+            System.Text.Json.JsonSerializer.SerializeToElement(data, IntegrationEnvelope.JsonOptions), orgId, unitPath);
+        Published.Add(envelope);
+        return envelope;
+    }
+}
+
 /// <summary>The module wired by hand over a real (SQLite) database, the platform's repositories and fakes for everything outside.</summary>
 public sealed class Harness : IDisposable
 {
@@ -110,6 +127,10 @@ public sealed class Harness : IDisposable
     public FakeLegal Legal { get; } = new();
     public FakeFacebookOAuth OAuth { get; } = new();
     public IAccessScopes Access { get; } = Substitute.For<IAccessScopes>();
+    public FakeEvents Events { get; } = new();
+    public const string Engine = "engine";
+    /// <summary>Who holds the approval permission on a record (the platform's own check, as the module sees its answer).</summary>
+    public HashSet<string> Approvers { get; } = ["approver-1", "approver-2"];
     public SocialOptions Settings { get; } = new() { SiteBaseUrl = "https://news.test", Facebook = { AppId = "1234", AppSecret = "fake-app-secret", RedirectUri = "https://app.test/social/oauth/facebook" } };
 
     public EfRepository<SocialDbContext, SocialAccount> Accounts { get; }
@@ -129,6 +150,11 @@ public sealed class Harness : IDisposable
     {
         Access.UserId.Returns(user);
         Access.ActorId.Returns((string?)null);
+        Access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        Access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(true);
+        Access.UserHasPermissionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Approvers.Contains((string)call[0]));
+        Identities.ClientIdOf("social").Returns(Engine);
         Context = _db.For(Tenant);
         Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
@@ -141,10 +167,22 @@ public sealed class Harness : IDisposable
 
     public void SignInAs(string user) => Access.UserId.Returns(user);
 
+    public IWorkflowIdentities Identities { get; } = Substitute.For<IWorkflowIdentities>();
+    public soft.square.net.WebApi.Contracts.ModuleManifest Manifest { get; } = new soft.square.net.WebApi.Modules.Social.Web.SocialModule().Manifest;
+    public ApprovalSubmitter Submitter => new(Events);
+    public AppliedCommandStore Applied => new(Context);
+    public PostWorkflowRecords Records => new(Posts, Applied);
+    public ApprovalWorkflow Workflow => new(Records, Posts, Applied, AuditTrail, Options, Clock);
+    public WorkflowCommandGuard CommandGuard => new(Identities, Access);
+    public WorkflowEventGuard EventGuard => new(Identities, Access);
+    public WorkflowApproversGuard ApproversGuard => new(Identities, Access);
+    public SubmitPostHandler SubmitPost() => new(Guard, Submitter, Posts, AuditTrail);
+    /// <summary>The next calls are the workflow engine's: its service identity, not acting as anyone.</summary>
+    public void AsEngine() => Access.UserId.Returns(Engine);
     public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock);
     public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
     public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
-    public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance);
+    public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance);
     public ScheduledPostRunner Runner => new(Posts, Accounts, Networks, Sender, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduledPostRunner>.Instance);
     public SendPostHandler SendPost() => new(Guard, Sender, Access);
     public SchedulePostHandler SchedulePost() => new(Guard, Posts, AuditTrail, Access, Clock);

@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Social.Core;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
+using soft.square.net.WebApi.Modules.Social.Core.Approval;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using soft.square.net.WebApi.Modules.Social.Core.Rules;
@@ -20,10 +21,14 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
 {
     protected override string Schema => "social";
 
+    // The module subscribes to Content's events (inbox) and announces workflow events (outbox).
+    protected override bool UsesIntegrationEvents => true;
+
     public DbSet<SocialAccount> Accounts => Set<SocialAccount>();
     public DbSet<SocialPost> Posts => Set<SocialPost>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
+    public DbSet<AppliedCommand> AppliedCommands => Set<AppliedCommand>();
     public DbSet<SocialRule> Rules => Set<SocialRule>();
     public DbSet<PlatformSettings> Settings => Set<PlatformSettings>();
 

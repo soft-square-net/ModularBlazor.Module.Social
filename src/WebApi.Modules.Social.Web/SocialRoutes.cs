@@ -2,6 +2,7 @@ using Carter;
 using Accounts = soft.square.net.WebApi.Modules.Social.Web.Accounts;
 using Settings = soft.square.net.WebApi.Modules.Social.Web.Settings;
 using Rules = soft.square.net.WebApi.Modules.Social.Web.Rules;
+using Workflow = soft.square.net.WebApi.Modules.Social.Web.Workflow;
 using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
 
 namespace soft.square.net.WebApi.Modules.Social.Web;
@@ -38,6 +39,15 @@ public sealed class SocialRoutes : ICarterModule
         Posts.Send.Map(posts);
         Posts.Schedule.Map(posts);
         Posts.Cancel.Map(posts);
+        Posts.Submit.Map(posts);
+
+        // The workflow engine's routes, under the paths the manifest declares (workflow/posts/{id}/...).
+        var workflow = app.MapGroup("/workflow/posts").WithTags("Workflow").AddEndpointFilter<SocialProblemsFilter>();
+        Workflow.WorkflowRoutes.MapConfirmSubmitted(workflow);
+        Workflow.WorkflowRoutes.MapApprovers(workflow, "/{id:guid}/approve-approvers", "approve");
+        Workflow.WorkflowRoutes.MapApprovers(workflow, "/{id:guid}/reject-approvers", "reject");
+        Workflow.WorkflowRoutes.MapCommand(workflow, "/{id:guid}/approve", "approve");
+        Workflow.WorkflowRoutes.MapCommand(workflow, "/{id:guid}/reject", "reject");
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SocialProblemsFilter>();
         Rules.ListRules.Map(rules);

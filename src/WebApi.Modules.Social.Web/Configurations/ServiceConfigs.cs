@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Workflows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -32,6 +33,13 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Posts.PostSender>();
         services.AddScoped<UseCases.Posts.DraftGuard>();
         services.AddScoped<UseCases.Events.StoryEventsService>();
+        services.AddScoped<UseCases.Approval.ApprovalSubmitter>();
+        services.AddScoped<UseCases.Approval.PostWorkflowRecords>();
+        services.AddScoped<UseCases.Approval.ApprovalWorkflow>();
+        // The platform's checks of every workflow call (caller, run, area, the person's right).
+        services.AddScoped<WorkflowCommandGuard>();
+        services.AddScoped<WorkflowEventGuard>();
+        services.AddScoped<WorkflowApproversGuard>();
         services.AddScoped<UseCases.Scheduling.ScheduledPostRunner>();
 
         // Content's story events (the same types are the manifest's Subscriptions).

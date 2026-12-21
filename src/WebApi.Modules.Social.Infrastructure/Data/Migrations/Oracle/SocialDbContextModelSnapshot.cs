@@ -22,6 +22,70 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedAt");
+
+                    b.ToTable("social_integration_inbox", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Envelope")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt", "OccurredAt");
+
+                    b.ToTable("social_integration_outbox", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.OAuthState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -143,6 +207,45 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                     b.ToTable("social_accounts", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Approval.AppliedCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CommandId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CommandId")
+                        .IsUnique();
+
+                    b.ToTable("social_applied_commands", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Audit.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -234,8 +337,26 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
+                    b.Property<string>("ApprovalOccurrence")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("ApprovalRunId")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("AuthorMayApprove")
+                        .HasColumnType("BOOLEAN");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -249,6 +370,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -300,6 +424,17 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                     b.Property<DateTimeOffset?>("PostedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
+                    b.Property<string>("RejectedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("Revision")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -324,6 +459,10 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(64)
                         .HasColumnType("NVARCHAR2(64)");
 
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -333,6 +472,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .IsRequired()
                         .HasMaxLength(4000)
                         .HasColumnType("NCLOB");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("RAW(16)");
 
                     b.Property<DateTimeOffset?>("UnpublishedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -366,6 +508,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                     b.Property<Guid>("AccountId")
                         .HasColumnType("RAW(16)");
 
+                    b.Property<bool>("AuthorMayApprove")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("CategoryIds")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -391,6 +536,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("BOOLEAN");
 
                     b.Property<string>("SectionPaths")
                         .IsRequired()

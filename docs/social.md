@@ -64,6 +64,15 @@ sends, edits, schedules or cancels a draft; the hosted `SocialScheduler` sends d
 UTM tags (`utm_source` = network, `utm_medium`, `utm_campaign` from settings) are added when the post is made, so what is
 stored and audited is the link that was sent. S3 will add an approval step (Elsa) and the choice to post without a click.
 
+## Approval
+
+See the README ("Approval (S3)"). A rule can require approval (default on): the draft is saved `PendingApproval` together
+with a `social.workflow-signal.v1` outbox row; the engine confirms it on `workflow/posts/{id}/confirm-submitted`, asks the
+module for the approvers (`unit:{unitId}` minus the submitter), and sends `approve` / `reject` as the `social` domain identity.
+Every call passes the platform's `WorkflowEventGuard`, `WorkflowApproversGuard` or `WorkflowCommandGuard` first; the module adds the
+post's state and version, the author rule and idempotency by command id (saved with the post in one transaction). The only
+sendable posts are those without an approval requirement or with `ApprovedAt` set; an edit of the text clears it.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

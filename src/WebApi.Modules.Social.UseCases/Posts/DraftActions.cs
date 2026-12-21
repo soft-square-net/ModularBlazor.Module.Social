@@ -24,6 +24,7 @@ public sealed class DraftGuard(IRepository<SocialPost> posts, IRepository<Social
         if (forSending)
         {
             if (post.UnpublishedAt is not null) return Result<Loaded>.Conflict("The story was taken down after this post was made, so it cannot be sent. Cancel it.");
+            if (!post.Sendable) return Result<Loaded>.Conflict("This post needs an approver's approval first.");
             if (!account.CanPublish) return Result<Loaded>.Conflict("This account is not connected: connect it again first.");
             if (provider is null) return Result<Loaded>.Conflict($"The network '{post.Network}' is not available.");
         }
@@ -67,8 +68,8 @@ public sealed class SchedulePostHandler(DraftGuard guard, IRepository<SocialPost
         var loaded = await guard.LoadAsync(command.Id, forSending: true, ct);
         if (!loaded.IsSuccess) return loaded.As<PostDto>();
         var (post, account, provider, me) = loaded.Value;
-        if (post.State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
-            return Result<PostDto>.Conflict("Only a draft, scheduled, failed or cancelled post can be scheduled.");
+        if (post.State is not (SocialPostState.Draft or SocialPostState.Approved or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
+            return Result<PostDto>.Conflict("Only a draft, approved, scheduled, failed or cancelled post can be scheduled.");
         if (command.DueAt <= clock.GetUtcNow().AddSeconds(-30)) return Result<PostDto>.Invalid(new ValidationError("The time is in the past."));
 
         if (!string.IsNullOrWhiteSpace(command.Text))
@@ -94,8 +95,8 @@ public sealed class CancelPostHandler(DraftGuard guard, IRepository<SocialPost> 
         var loaded = await guard.LoadAsync(command.Id, forSending: false, ct);
         if (!loaded.IsSuccess) return loaded.As<PostDto>();
         var (post, account, _, _) = loaded.Value;
-        if (post.State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed))
-            return Result<PostDto>.Conflict("Only a draft, scheduled or failed post can be cancelled.");
+        if (post.State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.PendingApproval or SocialPostState.Approved))
+            return Result<PostDto>.Conflict("Only a draft, scheduled, failed or approved post, or one waiting for approval, can be cancelled.");
         post.Cancel();
         await posts.UpdateAsync(post, ct);
         await audit.RecordAsync(AuditActions.PostCancelled, account.Id, post.Id, $"{post.Network}: story {post.StoryId}", ct);

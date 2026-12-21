@@ -17,9 +17,10 @@ public sealed class ListRules : IEndpoint
 
 /// <summary>The body of a rule, for create and update.</summary>
 public sealed record RuleRequest(string Name, Guid AccountId, bool Enabled, IReadOnlyList<string>? Cultures, IReadOnlyList<string>? Sections,
-    IReadOnlyList<string>? Categories, string? TextTemplate)
+    IReadOnlyList<string>? Categories, string? TextTemplate,
+    bool RequiresApproval = true, bool AuthorMayApprove = false)
 {
-    internal RuleInput ToInput() => new(Name, AccountId, Enabled, Cultures, Sections, Categories, TextTemplate);
+    internal RuleInput ToInput() => new(Name, AccountId, Enabled, Cultures, Sections, Categories, TextTemplate, RequiresApproval, AuthorMayApprove);
 }
 
 /// <summary>POST /rules: a new rule. A rule only ever makes drafts; nothing is sent by itself.</summary>

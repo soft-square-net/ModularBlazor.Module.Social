@@ -3,6 +3,7 @@ using soft.square.net.WebApi.Modules.Social.Core.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
+using soft.square.net.WebApi.Modules.Social.Core.Approval;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 
@@ -51,6 +52,12 @@ public sealed class PostConfiguration : IEntityTypeConfiguration<SocialPost>
         post.Property(p => p.ActedBy).HasMaxLength(SocialAccount.UserIdLength);
         post.Property(p => p.Version).IsConcurrencyToken();
         post.Property(p => p.Source).HasMaxLength(20);
+        post.Property(p => p.ApprovalOccurrence).HasMaxLength(AppliedCommand.IdLength);
+        post.Property(p => p.ApprovalRunId).HasMaxLength(AppliedCommand.IdLength);
+        post.Property(p => p.SubmittedBy).HasMaxLength(SocialAccount.UserIdLength);
+        post.Property(p => p.ApprovedBy).HasMaxLength(SocialAccount.UserIdLength);
+        post.Property(p => p.RejectedBy).HasMaxLength(SocialAccount.UserIdLength);
+        post.Property(p => p.RejectionReason).HasMaxLength(SocialPost.ReasonLength);
         post.Property(p => p.LeaseOwner).HasMaxLength(200);
         // The scheduler's query: scheduled posts by due time.
         post.HasIndex(p => new { p.TenantId, p.State, p.DueAt });
@@ -113,5 +120,18 @@ public sealed class RuleConfiguration : IEntityTypeConfiguration<SocialRule>
         rule.Property(r => r.CreatedBy).HasMaxLength(SocialAccount.UserIdLength);
         rule.Property(r => r.Version).IsConcurrencyToken();
         rule.HasIndex(r => new { r.TenantId, r.Name });
+    }
+}
+
+public sealed class AppliedCommandConfiguration : IEntityTypeConfiguration<AppliedCommand>
+{
+    public void Configure(EntityTypeBuilder<AppliedCommand> command)
+    {
+        command.ToTable("applied_commands");
+        command.Property(c => c.CommandId).HasMaxLength(AppliedCommand.IdLength);
+        command.Property(c => c.RequestHash).HasMaxLength(AppliedCommand.HashLength);
+        command.Property(c => c.ResponseJson).HasMaxLength(AppliedCommand.ResponseLength);
+        // One command id is carried out once per tenant: a second concurrent save of the same id fails here.
+        command.HasIndex(c => new { c.TenantId, c.CommandId }).IsUnique();
     }
 }

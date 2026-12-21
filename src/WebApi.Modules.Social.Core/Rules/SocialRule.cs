@@ -30,6 +30,10 @@ public sealed class SocialRule : AggregateRoot<Guid>, ITenantOwned
     public string CategoryIds { get; private set; } = "";
     /// <summary>The draft's text: <c>{title}</c> is the story's title (right-to-left safe). The link is added by the network.</summary>
     public string TextTemplate { get; private set; } = DefaultTemplate;
+    /// <summary>The drafts of this rule must be approved before they can be sent (default on).</summary>
+    public bool RequiresApproval { get; private set; } = true;
+    /// <summary>Whether the person who submitted a draft may also approve it (default no).</summary>
+    public bool AuthorMayApprove { get; private set; }
     public string CreatedBy { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -40,17 +44,21 @@ public sealed class SocialRule : AggregateRoot<Guid>, ITenantOwned
     public IReadOnlyList<string> CategoryList => Split(CategoryIds);
 
     public static SocialRule Create(string name, Guid accountId, bool enabled, IEnumerable<string>? cultures, IEnumerable<string>? sections,
-        IEnumerable<string>? categories, string? template, string by, DateTimeOffset now)
+        IEnumerable<string>? categories, string? template, string by, DateTimeOffset now, bool requiresApproval = true, bool authorMayApprove = false)
     {
         var rule = new SocialRule { Id = Guid.NewGuid(), CreatedBy = by, CreatedAt = now };
         rule.Apply(name, accountId, enabled, cultures, sections, categories, template, now);
+        rule.RequiresApproval = requiresApproval;
+        rule.AuthorMayApprove = authorMayApprove;
         return rule;
     }
 
     public void Update(string name, Guid accountId, bool enabled, IEnumerable<string>? cultures, IEnumerable<string>? sections,
-        IEnumerable<string>? categories, string? template, DateTimeOffset now)
+        IEnumerable<string>? categories, string? template, DateTimeOffset now, bool requiresApproval = true, bool authorMayApprove = false)
     {
         Apply(name, accountId, enabled, cultures, sections, categories, template, now);
+        RequiresApproval = requiresApproval;
+        AuthorMayApprove = authorMayApprove;
         Version++;
     }
 

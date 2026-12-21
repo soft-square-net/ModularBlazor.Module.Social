@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Data.Messaging;
+using soft.square.net.WebApi.Modules.Social.UseCases.Approval;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Social.Infrastructure.Http;
@@ -22,6 +24,9 @@ public static class InfrastructureServiceExtensions
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
         services.AddTenantDbContext<SocialDbContext>();
+        // The inbox and outbox of the module's integration events (Content's story events in, workflow notices out).
+        services.AddIntegrationEvents<SocialDbContext>(o => o.Source = "social");
+        services.AddScoped<IAppliedCommandStore, Approval.AppliedCommandStore>();
 
         services.AddHttpClient(TelegramNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();
         services.AddHttpClient(FacebookNetwork.ClientName, http => http.Timeout = NetworkHttp.Timeout).RemoveAllLoggers();

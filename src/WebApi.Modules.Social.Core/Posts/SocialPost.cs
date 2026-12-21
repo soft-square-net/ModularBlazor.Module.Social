@@ -13,7 +13,11 @@ public enum SocialPostState
     /// <summary>Waits for <see cref="SocialPost.DueAt"/>; the scheduler sends it (under a lease) when it is due.</summary>
     Scheduled = 5,
     /// <summary>Stopped by a person before it was sent. Kept in the history; it can still be sent by hand.</summary>
-    Cancelled = 6
+    Cancelled = 6,
+    /// <summary>Waits for an approver's decision (a workflow run asks "approve or reject"). Not editable, not sendable.</summary>
+    PendingApproval = 7,
+    /// <summary>Approved: sendable and schedulable. Editing the text takes the approval back.</summary>
+    Approved = 8
 }
 
 public static class StoryEventKinds
@@ -83,6 +87,37 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
     public int LastEventVersion { get; private set; }
     /// <summary>Set when the story was taken down after this post was made. The post is not deleted; the queue shows the flag.</summary>
     public DateTimeOffset? UnpublishedAt { get; private set; }
+    /// <summary>Copied from the rule: the post may go out only after an approver approved this text.</summary>
+    public bool RequiresApproval { get; private set; }
+    /// <summary>Copied from the rule: whether the person who submitted it may also approve it.</summary>
+    public bool AuthorMayApprove { get; private set; }
+    /// <summary>The story's unit (Content's <c>unitId</c>): the scope approvers are looked for in. Null: no approver can be found.</summary>
+    public Guid? UnitId { get; private set; }
+    /// <summary>Which submission the workflow was told about (the workflow event's occurrence); a new submission has a new one.</summary>
+    public string? ApprovalOccurrence { get; private set; }
+    /// <summary>The workflow run that asked for the decision; set when the engine confirmed the occurrence, cleared when it was decided.</summary>
+    public string? ApprovalRunId { get; private set; }
+    /// <summary>Who submitted it for approval (null: a rule did). With <see cref="AuthorMayApprove"/> false they cannot approve it.</summary>
+    public string? SubmittedBy { get; private set; }
+    public string? ApprovedBy { get; private set; }
+    public DateTimeOffset? ApprovedAt { get; private set; }
+    /// <summary>Why the last decision was a rejection; shown on the draft it came back as.</summary>
+    public string? RejectionReason { get; private set; }
+    public string? RejectedBy { get; private set; }
+    public DateTimeOffset? DecidedAt { get; private set; }
+
+    public const int ReasonLength = 1000;
+
+    /// <summary>No approval needed, or already given for this text.</summary>
+    public bool Sendable => !RequiresApproval || ApprovedAt is not null;
+
+    /// <summary>The workflow's record reference: <c>social:post:{id}</c>.</summary>
+    public string RecordRef => $"social:post:{Id}";
+    /// <summary>The part of the tenant that owns the record: the story's unit, else the tenant.</summary>
+    public string Area => UnitId is { } unit ? $"unit:{unit}" : "tenant";
+    /// <summary>The record's access scopes (where approvers are looked for); empty without a unit.</summary>
+    public IReadOnlyCollection<string> Scopes => UnitId is { } unit ? [$"unit:{unit}"] : [];
+
     /// <summary>Set when the live story changed while this post was still unsent: check the text again.</summary>
     public DateTimeOffset? StoryChangedAt { get; private set; }
 
@@ -107,7 +142,7 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
 
     /// <summary>A draft a rule made: nothing is sent until a person acts. The link already carries the UTM tags.</summary>
     public static SocialPost Draft(string storyId, string revision, string culture, string network, Guid accountId, string text, string linkUrl,
-        string? imageUrl, Guid ruleId, int eventVersion, DateTimeOffset now)
+        string? imageUrl, Guid ruleId, int eventVersion, DateTimeOffset now, bool requiresApproval = false, bool authorMayApprove = false, Guid? unitId = null)
     {
         var post = Begin(storyId, revision, culture, network, accountId, text, linkUrl, imageUrl, "rule", null, now);
         post.State = SocialPostState.Draft;
@@ -115,14 +150,18 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
         post.Source = PostSources.Rule;
         post.RuleId = ruleId;
         post.LastEventVersion = eventVersion;
+        post.RequiresApproval = requiresApproval;
+        post.AuthorMayApprove = authorMayApprove;
+        post.UnitId = unitId;
         return post;
     }
 
     /// <summary>Another try of a failed post, or the send of a draft, a scheduled or a cancelled one, with the text as it is now.</summary>
     public void Retry(string text, string linkUrl, string? imageUrl, string by, string? actedBy)
     {
-        if (State is not (SocialPostState.Failed or SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Cancelled))
-            throw new DomainException("Only a failed, draft, scheduled or cancelled post can be sent.");
+        if (State is not (SocialPostState.Failed or SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Cancelled or SocialPostState.Approved))
+            throw new DomainException("Only a failed, draft, approved, scheduled or cancelled post can be sent.");
+        if (!Sendable) throw new DomainException("This post needs an approver's approval first.");
         SetContent(text, linkUrl, imageUrl);
         State = SocialPostState.Posting;
         Error = null;
@@ -137,17 +176,25 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
     /// <summary>Changes the text of a post that is not sent yet (edit before send).</summary>
     public void Edit(string text)
     {
-        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
-            throw new DomainException("Only a post that is not sent can be edited.");
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled or SocialPostState.Approved))
+            throw new DomainException("Only a post that is not sent, and not waiting for approval, can be edited.");
+        var changed = !string.Equals(text, Text, StringComparison.Ordinal);
         SetContent(text, LinkUrl, ImageUrl);
+        if (changed && RequiresApproval)
+        {
+            // A new text needs a new approval; what was scheduled or approved goes back to a draft.
+            ApprovedAt = null; ApprovedBy = null;
+            if (State is SocialPostState.Scheduled or SocialPostState.Approved) { State = SocialPostState.Draft; DueAt = null; ClearLease(); }
+        }
         Version++;
     }
 
     /// <summary>Sends it later: <paramref name="by"/> is the person who answers for it (their right to post to the account is checked now and again when it goes out).</summary>
     public void Schedule(DateTimeOffset dueAt, string by, string? actedBy)
     {
-        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
-            throw new DomainException("Only a draft, scheduled, failed or cancelled post can be scheduled.");
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled or SocialPostState.Approved))
+            throw new DomainException("Only a draft, approved, scheduled, failed or cancelled post can be scheduled.");
+        if (!Sendable) throw new DomainException("This post needs an approver's approval first.");
         State = SocialPostState.Scheduled;
         DueAt = dueAt;
         CreatedBy = by;
@@ -159,9 +206,10 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
 
     public void Cancel()
     {
-        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed))
-            throw new DomainException("Only a draft, scheduled or failed post can be cancelled.");
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.PendingApproval or SocialPostState.Approved))
+            throw new DomainException("Only a draft, scheduled, failed or approved post, or one waiting for approval, can be cancelled.");
         State = SocialPostState.Cancelled;
+        ApprovalRunId = null; // a decision that arrives later is refused (the record no longer has that run)
         DueAt = null;
         ClearLease();
         Version++;
@@ -217,9 +265,61 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
             UnpublishedAt = now;
             if (State == SocialPostState.Scheduled) { State = SocialPostState.Draft; DueAt = null; ClearLease(); }
         }
-        else if (State is SocialPostState.Draft or SocialPostState.Scheduled) StoryChangedAt = now;
+        else if (State is SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.PendingApproval or SocialPostState.Approved) StoryChangedAt = now;
         Version++;
         return true;
+    }
+
+    /// <summary>Asks for an approver's decision on this text: the post waits as <see cref="SocialPostState.PendingApproval"/>.</summary>
+    /// <param name="occurrence">This submission's id (the workflow event's occurrence).</param>
+    /// <param name="by">The person who submitted it; null when a rule did.</param>
+    public void SubmitForApproval(string occurrence, string? by)
+    {
+        if (State is not (SocialPostState.Draft or SocialPostState.Failed or SocialPostState.Cancelled)) throw new DomainException("Only a draft, failed or cancelled post can be submitted for approval.");
+        if (!RequiresApproval) throw new DomainException("This post needs no approval.");
+        if (Sendable) throw new DomainException("This text is already approved.");
+        State = SocialPostState.PendingApproval;
+        ApprovalOccurrence = occurrence;
+        ApprovalRunId = null;
+        SubmittedBy = by;
+        RejectionReason = null;
+        RejectedBy = null;
+        Error = null;
+        DueAt = null;
+        Version++;
+    }
+
+    /// <summary>The engine confirmed the submission and its run. Returns the run stored (the first one ever kept for it). No version change: the run is not a change of the post.</summary>
+    public string? BindRun(string occurrence, string offeredRunId)
+    {
+        if (State != SocialPostState.PendingApproval || !string.Equals(occurrence, ApprovalOccurrence, StringComparison.Ordinal)) return null;
+        return ApprovalRunId ??= offeredRunId;
+    }
+
+    public void Approve(string userId, DateTimeOffset now)
+    {
+        if (State != SocialPostState.PendingApproval) throw new DomainException("Only a post waiting for approval can be approved.");
+        State = SocialPostState.Approved;
+        ApprovedBy = userId;
+        ApprovedAt = now;
+        DecidedAt = now;
+        RejectionReason = null;
+        ApprovalRunId = null;
+        Version++;
+    }
+
+    public void Reject(string userId, string reason, DateTimeOffset now)
+    {
+        if (State != SocialPostState.PendingApproval) throw new DomainException("Only a post waiting for approval can be rejected.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("A rejection needs a reason.");
+        State = SocialPostState.Draft;
+        RejectionReason = reason.Trim().Length <= ReasonLength ? reason.Trim() : reason.Trim()[..ReasonLength];
+        RejectedBy = userId;
+        DecidedAt = now;
+        ApprovedAt = null;
+        ApprovedBy = null;
+        ApprovalRunId = null;
+        Version++;
     }
 
     private void ClearLease() { LeaseOwner = null; LeaseUntil = null; }

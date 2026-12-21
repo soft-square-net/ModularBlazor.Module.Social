@@ -22,7 +22,19 @@ public class RoutePermissionTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddSingleton(NSubstitute.Substitute.For<Mediator.ISender>()); // so a ISender parameter is a service, not a body
+        // The workflow engine's routes take the platform's guards and the module's services as services.
+        builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowEventGuard>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowCommandGuard>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowApproversGuard>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Approval.PostWorkflowRecords>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Approval.ApprovalWorkflow>(_ => null!);
         var app = builder.Build();
+        var workflow = app.MapGroup("/workflow");
+        soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapConfirmSubmitted(workflow);
+        soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapApprovers(workflow, "/a/{id:guid}", "approve");
+        soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapApprovers(workflow, "/r/{id:guid}", "reject");
+        soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapCommand(workflow, "/ac/{id:guid}", "approve");
+        soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapCommand(workflow, "/rc/{id:guid}", "reject");
         // Each endpoint class has a static Map (SocialRoutes lists them; it is not called here because Carter is only loaded by the host).
         foreach (var type in LoadableTypes().Where(t => t.Namespace?.StartsWith(typeof(SocialRoutes).Namespace + ".", StringComparison.Ordinal) == true))
             type.GetMethod("Map", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, [typeof(IEndpointRouteBuilder)])?.Invoke(null, [app.MapGroup("/" + type.Name)]);
@@ -42,7 +54,7 @@ public class RoutePermissionTests
     public void Every_route_requires_a_permission()
     {
         var routes = Routes();
-        Assert.Equal(21, routes.Count);
+        Assert.Equal(27, routes.Count);
         Assert.All(routes, r => Assert.NotEmpty(r.Value));
     }
 
@@ -62,6 +74,23 @@ public class RoutePermissionTests
     [InlineData("Social_DeletePost")]
     public void Posting_routes_need_the_publish_permission_alone(string name) =>
         Assert.Equal([SocialPermissions.Publish], Routes()[name]);
+
+    [Fact]
+    public void The_workflow_engines_routes_need_the_workflow_command_permission_alone()
+    {
+        var routes = Routes().Where(r => r.Key.StartsWith("Social_Workflow", StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, routes.Count);
+        Assert.All(routes, r => Assert.Equal([SocialPermissions.WorkflowCommand], r.Value));
+    }
+
+    [Fact]
+    public void Approving_needs_its_own_permission_and_the_workflow_identity_is_never_held_while_acting()
+    {
+        var permissions = new SocialModule().Manifest.Permissions!;
+        Assert.Contains(permissions, p => p.Name == SocialPermissions.PostsApprove);
+        Assert.True(permissions.Single(p => p.Name == SocialPermissions.WorkflowCommand).BlockedWhileActing);
+        Assert.Equal([SocialPermissions.Publish], Routes()["Social_SubmitPost"]);
+    }
 
     [Fact]
     public void Settings_are_read_with_read_or_manage_and_changed_with_manage_alone()
@@ -85,7 +114,7 @@ public class RoutePermissionTests
     {
         var manifest = new SocialModule().Manifest;
         var declared = manifest.Permissions!.Select(p => p.Name).ToHashSet();
-        Assert.Equal(6, declared.Count);
+        Assert.Equal(8, declared.Count);
         Assert.Contains("social.settings.manage", declared);
         Assert.True(manifest.Permissions!.Single(p => p.Name == SocialPermissions.SettingsManage).BlockedWhileActing);
         Assert.Contains("social.accounts.manage", declared);

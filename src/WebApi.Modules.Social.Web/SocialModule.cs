@@ -36,6 +36,8 @@ public sealed class SocialModule : IRuntimeModule
             ["Social:Facebook:Scopes"] = "pages_show_list,pages_read_engagement,pages_manage_posts",
             ["Social:Facebook:PostMode"] = "link",
             // "organization" reads the legal entity from Module.Organization; "stub" is for development without it.
+            // The id of the Elsa definition that asks the approvers (author it in Elsa Studio).
+            ["Social:Approval:Definition"] = "social-post-approval",
             // Links: UTM tags added to the story's address in a post.
             ["Social:Utm:Enabled"] = "true",
             ["Social:Utm:Medium"] = "social",
@@ -52,7 +54,9 @@ public sealed class SocialModule : IRuntimeModule
             ["Social:LegalEntity:StubComplete"] = "true"
         },
         Permissions = SocialPermissions.All,
-        Subscriptions = UseCases.Events.SocialEvents.Subscriptions
+        Subscriptions = UseCases.Events.SocialEvents.Subscriptions,
+        // The approval workflow: a post that needs approval is put to an approver by the workflow engine (see the README).
+        Workflows = Workflow.ApprovalDeclaration.Build()
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

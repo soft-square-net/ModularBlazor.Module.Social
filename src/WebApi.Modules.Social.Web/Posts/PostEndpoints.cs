@@ -100,3 +100,16 @@ public sealed class Cancel : IEndpoint
     private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CancelPostCommand(id), ct)).ToOkResult();
 }
+
+/// <summary>POST /posts/{id}/submit: put a draft that needs approval to an approver (a rule that needs approval does it by itself).</summary>
+public sealed class Submit : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder posts) =>
+        posts.MapPost("/{id:guid}/submit", HandleAsync)
+            .RequirePermission(SocialPermissions.Publish)
+            .WithName("Social_SubmitPost")
+            .WithSummary("Submit a draft for approval.");
+
+    private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new UseCases.Approval.SubmitPostCommand(id), ct)).ToOkResult();
+}

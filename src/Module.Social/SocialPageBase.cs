@@ -170,6 +170,8 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
         "Draft" => (L["Draft"], "warn"),
         "Scheduled" => (L["Scheduled"], "warn"),
         "Cancelled" => (L["Cancelled"], "muted"),
+        "PendingApproval" => (L["Waiting for approval"], "warn"),
+        "Approved" => (L["Approved"], "ok"),
         _ => (status, "muted")
     };
 }

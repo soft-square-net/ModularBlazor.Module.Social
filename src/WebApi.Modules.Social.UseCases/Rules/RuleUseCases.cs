@@ -18,7 +18,8 @@ public sealed class ListRulesHandler(IReadRepository<SocialRule> rules, IReadRep
 
 /// <summary>The fields of a rule, as a person edits them.</summary>
 public sealed record RuleInput(string Name, Guid AccountId, bool Enabled, IReadOnlyList<string>? Cultures, IReadOnlyList<string>? Sections,
-    IReadOnlyList<string>? Categories, string? TextTemplate);
+    IReadOnlyList<string>? Categories, string? TextTemplate,
+    bool RequiresApproval = true, bool AuthorMayApprove = false);
 
 public sealed record CreateRuleCommand(RuleInput Rule) : ICommand<Result<RuleDto>>;
 
@@ -32,7 +33,7 @@ public sealed class CreateRuleHandler(IRepository<SocialRule> rules, IRepository
         var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(r.AccountId), ct);
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
         SocialRule rule;
-        try { rule = SocialRule.Create(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, me, clock.GetUtcNow()); }
+        try { rule = SocialRule.Create(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, me, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
         await rules.AddAsync(rule, ct);
         await audit.RecordAsync(AuditActions.RuleCreated, account.Id, null, $"rule '{rule.Name}'", ct);
@@ -52,7 +53,7 @@ public sealed class UpdateRuleHandler(IRepository<SocialRule> rules, IRepository
         var r = command.Rule;
         var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(r.AccountId), ct);
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
-        try { rule.Update(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, clock.GetUtcNow()); }
+        try { rule.Update(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
         await rules.UpdateAsync(rule, ct);
         await audit.RecordAsync(AuditActions.RuleChanged, account.Id, null, $"rule '{rule.Name}' ({(rule.Enabled ? "on" : "off")})", ct);

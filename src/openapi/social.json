@@ -536,6 +536,38 @@
         }
       }
     },
+    "/api/social/posts/{id}/submit": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Submit a draft for approval.",
+        "operationId": "Social_SubmitPost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/social/teaser": {
       "get": {
         "tags": [
@@ -1096,6 +1128,41 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": false
+          },
+          "submittedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rejectionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1260,6 +1327,14 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": true
+          },
+          "authorMayApprove": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1317,6 +1392,14 @@
               "null",
               "string"
             ]
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "default": true
+          },
+          "authorMayApprove": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

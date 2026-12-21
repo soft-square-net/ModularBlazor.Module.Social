@@ -18,6 +18,10 @@ public static class SocialPermissions
     /// <summary>Change the platform apps' settings (the contact mailbox the Meta and Google reviewers write to).</summary>
     /// <summary>Create, change and delete the rules that turn published stories into drafts for an account.</summary>
     public const string RulesManage = "social.rules.manage";
+    /// <summary>Approve or reject a post that waits for approval (decided in the workflow's question, in the story's unit).</summary>
+    public const string PostsApprove = "social.posts.approve";
+    /// <summary>The permission of the workflow identity that sends the approval workflow's commands.</summary>
+    public const string WorkflowCommand = "social.workflow.command";
     public const string SettingsManage = "social.settings.manage";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
@@ -28,6 +32,8 @@ public static class SocialPermissions
         new(AnalyticsRead, "Read the history of social posts and how they did."),
         // Who the app reviewers write to: changes how the platform is reached, so never while acting as someone else.
         new(SettingsManage, "Change the social module's platform settings: the contact mailbox of the Meta and Google app reviews.") { BlockedWhileActing = true },
+        new(PostsApprove, "Approve or reject the social posts that wait for approval, in the units one is allowed in."),
+        new(WorkflowCommand, "The approval workflow's identity: starts and answers the approval of social posts. Granted to the workflow service, never to a person.") { BlockedWhileActing = true },
         new(RulesManage, "Choose which published stories become drafts for which social account, in which language, and with which text template."),
         new(SettingsRead, "Read the social module's settings: which networks are available and whether the organisation's legal data is complete.")
     ];

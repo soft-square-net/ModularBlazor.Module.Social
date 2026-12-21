@@ -8,6 +8,7 @@ using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using soft.square.net.WebApi.Modules.Social.Core.Rules;
 using soft.square.net.WebApi.Modules.Social.Core.Text;
+using soft.square.net.WebApi.Modules.Social.UseCases.Approval;
 using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 using soft.square.net.WebApi.Modules.Social.UseCases.Posts;
 
@@ -24,7 +25,7 @@ public static class SocialEvents
 }
 
 /// <summary>What Social reads of Content's <c>PostPublication</c> / <c>PostUnpublished</c> data (its own copy of the record).</summary>
-public sealed record StoryEventData(string? PublicId, int Version, string? PostKind, IReadOnlyList<string>? Categories, string? UnitPath, IReadOnlyList<string>? Languages);
+public sealed record StoryEventData(string? PublicId, int Version, string? PostKind, IReadOnlyList<string>? Categories, string? UnitPath, IReadOnlyList<string>? Languages, Guid? UnitId = null);
 
 /// <summary>
 /// Content's story events, applied. <b>Published</b>: every enabled rule that matches makes a <b>draft</b> for its account (never a
@@ -34,7 +35,7 @@ public sealed record StoryEventData(string? PublicId, int Version, string? PostK
 /// A version older than one already applied to a post is dropped (the version only grows).
 /// </summary>
 public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepository<SocialAccount> accounts, IRepository<SocialPost> posts, SocialNetworks networks,
-    IPublishedStorySource stories, AuditTrail audit, IOptions<SocialOptions> options, TimeProvider clock, ILogger<StoryEventsService> log)
+    IPublishedStorySource stories, ApprovalSubmitter submitter, AuditTrail audit, IOptions<SocialOptions> options, TimeProvider clock, ILogger<StoryEventsService> log)
 {
     public async Task<int> PublishedAsync(StoryEventData data, CancellationToken ct)
     {
@@ -61,7 +62,10 @@ public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepositor
 
             var text = RenderTemplate(rule.TextTemplate, story.Title);
             var draft = SocialPost.Draft(story.PublicId, story.Revision, story.Culture, account.Network, account.Id, text,
-                StoryLinks.Tagged(link, account.Network, options.Value), story.ImageUrl, rule.Id, data.Version, clock.GetUtcNow());
+                StoryLinks.Tagged(link, account.Network, options.Value), story.ImageUrl, rule.Id, data.Version, clock.GetUtcNow(),
+                rule.RequiresApproval, rule.AuthorMayApprove, data.UnitId);
+            // Needs approval: the draft is born waiting, and the workflow is told in the same save.
+            if (rule.RequiresApproval && draft.Scopes.Count > 0) submitter.Submit(draft, null);
             try { await posts.AddAsync(draft, ct); }
             catch (Exception e) when (e is not OperationCanceledException)
             {

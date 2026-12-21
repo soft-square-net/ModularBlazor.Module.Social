@@ -18,11 +18,11 @@ public class RulesAndSchedulerTests : IDisposable
     private static StoryEventData Event(int version = 1, string id = "story1", string[]? languages = null, string unit = "/org/news/sports", string[]? categories = null) =>
         new(id, version, "article", categories ?? ["c1"], unit, languages ?? ["ar", "en"]);
 
-    private async Task<(Core.Accounts.SocialAccount Account, RuleDto Rule)> RuleAsync(string template = "🔴 {title}", string[]? sections = null, string[]? cultures = null, bool enabled = true)
+    private async Task<(Core.Accounts.SocialAccount Account, RuleDto Rule)> RuleAsync(string template = "🔴 {title}", string[]? sections = null, string[]? cultures = null, bool enabled = true, bool approval = false)
     {
         await _h.SetMailboxAsync();
         var account = await _h.ConnectedTelegramAsync();
-        var rule = await _h.CreateRule().Handle(new CreateRuleCommand(new RuleInput("أخبار", account.Id, enabled, cultures ?? ["ar"], sections ?? ["/org/news"], null, template)), default);
+        var rule = await _h.CreateRule().Handle(new CreateRuleCommand(new RuleInput("أخبار", account.Id, enabled, cultures ?? ["ar"], sections ?? ["/org/news"], null, template, approval)), default);
         Assert.True(rule.IsSuccess, string.Join(";", rule.ValidationErrors.Select(e => e.ErrorMessage)));
         return (account, rule.Value);
     }

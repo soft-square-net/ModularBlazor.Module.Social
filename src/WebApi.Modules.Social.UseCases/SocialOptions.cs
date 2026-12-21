@@ -21,6 +21,7 @@ public sealed class SocialOptions
 
     public TelegramOptions Telegram { get; set; } = new();
     public FacebookOptions Facebook { get; set; } = new();
+    public ApprovalOptions Approval { get; set; } = new();
     public UtmOptions Utm { get; set; } = new();
     public SchedulerOptions Scheduler { get; set; } = new();
     public LegalEntityOptions LegalEntity { get; set; } = new();
@@ -52,6 +53,12 @@ public sealed class FacebookOptions
     public string PostMode { get; set; } = "link";
 
     public bool Configured => AppId.Length > 0 && AppSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+public sealed class ApprovalOptions
+{
+    /// <summary>The id of the Elsa workflow definition that asks the approvers (author it in Elsa Studio; see the README).</summary>
+    public string Definition { get; set; } = "social-post-approval";
 }
 
 public sealed class UtmOptions

@@ -5,7 +5,7 @@ Social: a runtime module of the [ModularBlazor](https://github.com/soft-square-n
 **Telegram channel** and **Facebook Page** and post a published story to them by hand, with an editable teaser, keeping
 the result. This is phases **S0 + S1 + S2** of the plan in `social-module-research.md`: post by hand, and **rules** that turn
 published Content stories into **drafts** for an account, which a person sends, edits, schedules or cancels (a scheduler
-with a lease sends the scheduled ones). More networks, approval workflow (Elsa) and statistics are S3 and later.
+with a lease sends the scheduled ones), and an **approval** step (S3): a draft that needs approval waits as `PendingApproval` until an approver decides it in the workflow engine (Elsa). More networks and statistics are S4 and later.
 
 > **Not yet tested against the real networks.** Every provider test runs against a hand-written HTTP handler. Nothing
 > here has ever talked to Telegram or Facebook; see "What is stubbed and untested" below before relying on it.
@@ -35,6 +35,8 @@ The module's id, route prefix and database schema are `social`.
 | `social.publish` | Preview the teaser, post a story, delete such a post. Also limited per account by its poster list. |
 | `social.analytics.read` | Read the post history. |
 | `social.rules.manage` | Create, change and delete the rules that make drafts. |
+| `social.posts.approve` | The **decision permission** of the approval workflow: whoever holds it in the story's unit (position, shift or grant on the unit) is asked to approve or reject. Granted to people. |
+| `social.workflow.command` | The workflow **identity's** permission: it confirms submissions and sends the decisions. Granted to the workflow service, never to a person (blocked while acting). |
 | `social.settings.read` | Read the readiness and the Settings page (read-only). |
 | `social.settings.manage` | Change the platform apps' contact mailbox (the Settings page). Blocked while acting. |
 
@@ -55,6 +57,8 @@ The module's id, route prefix and database schema are `social`.
 | `POST /posts/{id}/send` | `social.publish` | send a draft (or a scheduled, failed or cancelled post) now; optional edited text |
 | `POST /posts/{id}/schedule` | `social.publish` | send it later (`dueAt`, optional edited text); the scheduler sends it |
 | `POST /posts/{id}/cancel` | `social.publish` | stop a draft, scheduled or failed post (kept in the history) |
+| `POST /posts/{id}/submit` | `social.publish` | put a draft that needs approval to an approver (rules do it by themselves) |
+| `POST /workflow/posts/{id}/confirm-submitted`, `.../approve-approvers`, `.../reject-approvers`, `.../approve`, `.../reject` | `social.workflow.command` | **the workflow engine's routes** (not for people; not in the OpenAPI or the client) |
 | `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
 | `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
@@ -75,6 +79,7 @@ the real ones only in the host's settings, never in this repository.**
 | `Social:LegalEntity:Source` | `organization` | `organization` or `stub` |
 | `Social:LegalEntity:StubComplete` | `true` | Stub only: complete or not; `false` shows the Connect gate |
 | `Social:Utm:Enabled` / `Medium` / `Campaign` | `true` / `social` / `newsroom` | UTM tags added to the story link of every post (`utm_source` is the network). A tag the link already has is kept. |
+| `Social:Approval:Definition` | `social-post-approval` | The id of the Elsa workflow definition that asks the approvers (author it in Elsa Studio; see below) |
 | `Social:Scheduler:Enabled` | `true` | Whether this replica runs the scheduler |
 | `Social:Scheduler:PollSeconds` / `LeaseSeconds` / `BatchSize` | `30` / `120` / `10` | Poll interval, how long a replica holds a post it picked, posts per tenant per pass |
 | `Social:Scheduler:MaxAttempts` / `RetryMinutes` | `3` / `5` | Tries of a scheduled post (first included); wait before the next, times the attempt number |
@@ -151,6 +156,50 @@ again when it goes out. A failure that may pass (`Unavailable`, `RateLimited`) i
 network's retry-after if longer) up to `MaxAttempts`, then left `Failed`; a rejection or a token problem fails at once and
 the account needs reconnecting as before.
 
+## Approval (S3)
+
+A rule has **Requires approval** (default **on**) and **The author may approve** (default off). A draft of a rule that needs
+approval is born `PendingApproval` and the module announces it; a draft that needs approval but was rejected, failed or
+cancelled is put to approval again with `POST /posts/{id}/submit`.
+
+**States.** `Draft` → (submit) `PendingApproval` → `Approved` (sendable, schedulable) or back to `Draft` with the rejection
+reason, who rejected it and when (shown on the Posts page). A post that needs approval cannot be sent, scheduled or have its
+scheduler run until it is approved; changing the text of an approved or scheduled post takes the approval back (`Draft`).
+A pending post cannot be edited; it can be cancelled. Post now (S1) is a person's direct act and is not subject to approval.
+
+**How it runs: the platform's workflow-provider contract**, not a mechanism of the module. The manifest declares
+(`ModuleWorkflows`) the domain `social`, the record type `post` (`social:post:{id}`), the start event `submitted` and the actions
+`approve` and `reject` (reason required), each with the decision permission `social.posts.approve` and an approvers route.
+
+1. The module saves the post as `PendingApproval` and, in the same save (outbox), publishes `social.workflow-signal.v1` with
+   the submission's occurrence. The notice proves nothing.
+2. The engine calls `POST /api/social/workflow/posts/{id}/confirm-submitted` as the `social` identity; the module answers from
+   its own data (the post waits for this occurrence), keeps the first run id, and names the definition
+   (`Social:Approval:Definition`) and the post's `version`.
+3. The run asks "approvers of this record" (`Ask user`): the module's approvers route answers with the scope `unit:{story unit}`
+   and **excludes the person who submitted the post** unless the rule allows it; whoever holds `social.posts.approve` in that unit
+   may answer.
+4. The engine sends `approve` or `reject` with the decision. The platform's `WorkflowCommandGuard` checks the caller, the run, the
+   area and the person's right; the module then refuses an answer for another version of the post (409), a post no longer
+   waiting, and the author when the rule says so (403), saves the post and the command in one transaction (a repeated command id gets
+   the same answer), and audits `post.approved` / `post.rejected` naming the person.
+
+**Setting it up** (all outside this repository): `Elsa:Providers:social = social`; `Workflows:Domains:social:ClientId`/`ClientSecret`
+for the domain's own identity; grant that identity `social.workflow.command` in the tenant and the approvers
+`social.posts.approve` on their units; and **author the workflow definition** `social-post-approval` in Elsa Studio: an *Ask user*
+step with choices `approve` and `reject` and *Approvers of this record* = `approve`, then the provider steps *social approve* (decision
+step = the Ask user step, choice `approve`) and *social reject* (choice `reject`, input `reason`). **No default workflow file is
+shipped:** its JSON is Elsa's activity serialization, which I could not verify here, so it must be authored and published in Studio.
+
+**Limits.** A story without a unit (Content's `unitId`) has no scope to find approvers in: its draft stays an unsubmitted
+`Draft` that cannot be sent (the Posts page shows it) — give the story a unit, or turn approval off for that rule. A post
+cancelled while pending withdraws the module's side only; the engine's run then faults at its next command (no `withdrawn` signal yet).
+Unpublishing a story flags pending and approved posts like any other (`UnpublishedAt`); they cannot be sent.
+
+**Fixed in this change (S2):** the module subscribed to Content's events but its DbContext did not map the integration inbox and
+outbox and `AddIntegrationEvents` was not called, so the host would have refused to deliver them. The migration
+`ApprovalAndIntegrationEvents` adds `integration_inbox` / `integration_outbox` (all four providers).
+
 ## What is stubbed and untested
 
 - **Never run against real Telegram or Facebook.** Request shapes, error-code mapping, limits (Telegram 1024/4096, Facebook 63206) and the Graph version (`v23.0`) are from documentation knowledge and are unverified. Whether Facebook's server-side flow accepts the PKCE parameters is unverified.
@@ -167,6 +216,10 @@ the account needs reconnecting as before.
 - The scheduler loops over tenants every poll, with no per-tenant timers and no jitter; many tenants means many idle polls.
 - A rule's account and its poster list are checked when the draft is sent, not when the rule makes it. The person who schedules answers for the post.
 - UTM tags are also added to Post now (the link of a post is now `…?utm_source=<network>&utm_medium=social&utm_campaign=newsroom`).
+- **S3 is tested with fakes only:** the platform's guards run for real against a faked `IAccessScopes` and `IWorkflowIdentities`;
+  no Elsa engine, no `social-post-approval` definition, no real approvers route call, no real "My work" task. Whether `unit:{guid}`
+  is the scope form Organization grants on, and whether the identity's command permission covers it, is unverified. The host
+  accepted the manifest's `Workflows` declaration when the throwaway host activated the module (OpenAPI export), nothing more.
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 
 ## Building

@@ -26,7 +26,7 @@
         <div class="mud-input-wrapper mud-input-wrapper--dense">
           <select id="social-q-state" class="mud-input-slot" @bind="_state" @bind:after="FilterAsync">
             <option value="">@L["All"]</option>
-            @foreach (var state in new[] { "Draft", "Scheduled", "Posted", "Failed", "Posting", "Cancelled", "Deleted" })
+            @foreach (var state in new[] { "Draft", "PendingApproval", "Approved", "Scheduled", "Posted", "Failed", "Posting", "Cancelled", "Deleted" })
             {
               <option value="@state">@Chip(state).Text</option>
             }
@@ -78,6 +78,18 @@
                   {
                     <div class="mud-typography mud-typography-caption social-muted">@L["Due"] @When(post.DueAt)</div>
                   }
+                  @if (post.State == "PendingApproval")
+                  {
+                    <div class="mud-typography mud-typography-caption social-muted">@L["An approver decides it under My work."]</div>
+                  }
+                  @if (post.State == "Approved" && post.ApprovedAt is not null)
+                  {
+                    <div class="mud-typography mud-typography-caption social-muted">@L["Approved by"] <bdi>@Who(post.ApprovedBy)</bdi> · @When(post.ApprovedAt)</div>
+                  }
+                  @if (post.RejectionReason is not null && post.State == "Draft")
+                  {
+                    <div class="mud-typography mud-typography-caption social-error">@L["Rejected"]: <bdi>@post.RejectionReason</bdi></div>
+                  }
                   @if (post.UnpublishedAt is not null)
                   {
                     <div class="mud-typography mud-typography-caption social-error">@L["The story was taken down; the post is kept."]</div>
@@ -102,7 +114,11 @@
                     {
                       <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@("social/post-now/" + Uri.EscapeDataString(post.StoryId) + "?culture=" + Uri.EscapeDataString(post.Culture))">@L["Try again"]</a>
                     }
-                    @if (CanPublish && post.State is "Draft" or "Scheduled" or "Cancelled")
+                    @if (CanPublish && post.RequiresApproval == true && post.ApprovedAt is null && post.State is "Draft" or "Failed" or "Cancelled" && post.UnpublishedAt is null)
+                    {
+                      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SubmitAsync(post)" disabled="@Busy">@L["Submit for approval"]</button>
+                    }
+                    @if (CanPublish && post.State is "Draft" or "Approved" or "Scheduled" or "Cancelled" && (post.RequiresApproval != true || post.ApprovedAt is not null))
                     {
                       @if (_editingId == post.Id)
                       {
@@ -117,7 +133,7 @@
                         <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenEditor(post)" disabled="@Busy">@(post.State == "Cancelled" ? L["Send again"] : L["Edit and send"])</button>
                       }
                     }
-                    @if (CanPublish && post.State is "Draft" or "Scheduled" or "Failed")
+                    @if (CanPublish && post.State is "Draft" or "Scheduled" or "Failed" or "PendingApproval" or "Approved")
                     {
                       <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => CancelAsync(post)" disabled="@Busy">@L["Cancel the post"]</button>
                     }
@@ -189,6 +205,15 @@
     {
       _editingId = null;
       await MudTail.ToastAsync(L["The post is scheduled."], "success");
+      await LoadAsync();
+    });
+  }
+
+  private async Task SubmitAsync(PostDto post)
+  {
+    await RunAsync(async () => await Api.SubmitPostAsync(post.Id), async () =>
+    {
+      await MudTail.ToastAsync(L["The post is waiting for approval."], "success");
       await LoadAsync();
     });
   }

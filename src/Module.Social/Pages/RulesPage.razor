@@ -31,7 +31,7 @@
       <div class="social-table-scroll">
         <table class="social-table">
           <thead>
-            <tr><th>@L["Name"]</th><th>@L["Account"]</th><th>@L["Languages"]</th><th>@L["Sections"]</th><th>@L["Categories"]</th><th>@L["Text"]</th><th>@L["State"]</th><th></th></tr>
+            <tr><th>@L["Name"]</th><th>@L["Account"]</th><th>@L["Languages"]</th><th>@L["Sections"]</th><th>@L["Categories"]</th><th>@L["Text"]</th><th>@L["State"]</th><th>@L["Approval"]</th><th></th></tr>
           </thead>
           <tbody>
             @foreach (var rule in _rules)
@@ -44,6 +44,7 @@
                 <td dir="ltr">@(rule.Categories.Count == 0 ? L["Any"] : string.Join(", ", rule.Categories))</td>
                 <td dir="auto"><bdi>@rule.TextTemplate</bdi></td>
                 <td><span class="social-chip social-chip-@(rule.Enabled ? "ok" : "muted")">@(rule.Enabled ? L["On"] : L["Off"])</span></td>
+                <td>@(rule.RequiresApproval == true ? L["Needed"] : L["Not needed"])</td>
                 <td>
                   @if (CanManageRules)
                   {
@@ -120,6 +121,8 @@
           <textarea id="social-rule-template" class="social-teaser" dir="auto" maxlength="500" @bind="_template" @bind:event="oninput"></textarea>
         </div>
         <label class="social-check"><input type="checkbox" @bind="_enabled" /> @L["The rule is on"]</label>
+        <label class="social-check"><input type="checkbox" @bind="_requiresApproval" /> @L["Its drafts need an approver's approval before they can be sent"]</label>
+        <label class="social-check"><input type="checkbox" @bind="_authorMayApprove" disabled="@(!_requiresApproval)" /> @L["The person who submitted a draft may also approve it"]</label>
       </div>
       <div class="social-actions">
         <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@(Busy || !CanSave)">@L["Save"]</button>
@@ -138,7 +141,7 @@
   private RuleDto? _editing;
   private Guid? _confirming;
   private string _name = "", _account = "", _cultures = "ar", _sections = "", _categories = "", _template = "{title}";
-  private bool _enabled = true;
+  private bool _enabled = true, _requiresApproval = true, _authorMayApprove;
 
   private bool CanManageRules => Permissions.Has("social.rules.manage");
   private bool CanSave => _name.Trim().Length > 0 && Guid.TryParse(_account, out _) && _template.Contains("{title}");
@@ -160,7 +163,8 @@
   private RuleRequest Body() => new()
   {
     Name = _name.Trim(), AccountId = Guid.Parse(_account), Enabled = _enabled, Cultures = [.. Split(_cultures)],
-    Sections = [.. Split(_sections)], Categories = [.. Split(_categories)], TextTemplate = _template
+    Sections = [.. Split(_sections)], Categories = [.. Split(_categories)], TextTemplate = _template,
+    RequiresApproval = _requiresApproval, AuthorMayApprove = _authorMayApprove
   };
 
   private Task SaveAsync() => RunAsync(async () =>
@@ -177,21 +181,22 @@
   private void Edit(RuleDto rule)
   {
     _editing = rule;
-    _name = rule.Name; _account = rule.AccountId.ToString(); _enabled = rule.Enabled; _template = rule.TextTemplate;
+    _name = rule.Name; _account = rule.AccountId.ToString(); _enabled = rule.Enabled; _template = rule.TextTemplate; _requiresApproval = rule.RequiresApproval != false; _authorMayApprove = rule.AuthorMayApprove == true;
     _cultures = string.Join(", ", rule.Cultures); _sections = string.Join(", ", rule.Sections); _categories = string.Join(", ", rule.Categories);
   }
 
   private void Reset()
   {
     _editing = null;
-    _name = ""; _account = ""; _cultures = "ar"; _sections = ""; _categories = ""; _template = "{title}"; _enabled = true;
+    _name = ""; _account = ""; _cultures = "ar"; _sections = ""; _categories = ""; _template = "{title}"; _enabled = true; _requiresApproval = true; _authorMayApprove = false;
   }
 
   private Task ToggleAsync(RuleDto rule) => RunAsync(async () =>
     await Api.UpdateRuleAsync(rule.Id, new RuleRequest
     {
       Name = rule.Name, AccountId = rule.AccountId, Enabled = !rule.Enabled, Cultures = [.. rule.Cultures], Sections = [.. rule.Sections],
-      Categories = [.. rule.Categories], TextTemplate = rule.TextTemplate
+      Categories = [.. rule.Categories], TextTemplate = rule.TextTemplate,
+      RequiresApproval = rule.RequiresApproval ?? true, AuthorMayApprove = rule.AuthorMayApprove ?? false
     }), LoadAsync);
 
   private async Task DeleteAsync(RuleDto rule)
