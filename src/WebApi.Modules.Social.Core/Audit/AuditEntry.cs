@@ -8,6 +8,14 @@ public static class AuditActions
     public const string AccountPostersChanged = "account.posters-changed";
     public const string AccountNeedsReconnect = "account.needs-reconnect";
     public const string SettingsChanged = "settings.changed";
+    public const string RuleCreated = "rule.created";
+    public const string RuleChanged = "rule.changed";
+    public const string RuleDeleted = "rule.deleted";
+    public const string PostDrafted = "post.drafted";
+    public const string PostScheduled = "post.scheduled";
+    public const string PostCancelled = "post.cancelled";
+    public const string PostRetryScheduled = "post.retry-scheduled";
+    public const string PostStoryUnpublished = "post.story-unpublished";
     public const string PostSent = "post.sent";
     public const string PostFailed = "post.failed";
     public const string PostDeleted = "post.deleted";

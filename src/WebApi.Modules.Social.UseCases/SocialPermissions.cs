@@ -16,6 +16,8 @@ public static class SocialPermissions
     public const string SettingsRead = "social.settings.read";
 
     /// <summary>Change the platform apps' settings (the contact mailbox the Meta and Google reviewers write to).</summary>
+    /// <summary>Create, change and delete the rules that turn published stories into drafts for an account.</summary>
+    public const string RulesManage = "social.rules.manage";
     public const string SettingsManage = "social.settings.manage";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
@@ -26,6 +28,7 @@ public static class SocialPermissions
         new(AnalyticsRead, "Read the history of social posts and how they did."),
         // Who the app reviewers write to: changes how the platform is reached, so never while acting as someone else.
         new(SettingsManage, "Change the social module's platform settings: the contact mailbox of the Meta and Google app reviews.") { BlockedWhileActing = true },
+        new(RulesManage, "Choose which published stories become drafts for which social account, in which language, and with which text template."),
         new(SettingsRead, "Read the social module's settings: which networks are available and whether the organisation's legal data is complete.")
     ];
 }

@@ -1,6 +1,7 @@
 using Carter;
 using Accounts = soft.square.net.WebApi.Modules.Social.Web.Accounts;
 using Settings = soft.square.net.WebApi.Modules.Social.Web.Settings;
+using Rules = soft.square.net.WebApi.Modules.Social.Web.Rules;
 using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
 
 namespace soft.square.net.WebApi.Modules.Social.Web;
@@ -34,5 +35,14 @@ public sealed class SocialRoutes : ICarterModule
         Posts.List.Map(posts);
         Posts.PostNow.Map(posts);
         Posts.Delete.Map(posts);
+        Posts.Send.Map(posts);
+        Posts.Schedule.Map(posts);
+        Posts.Cancel.Map(posts);
+
+        var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SocialProblemsFilter>();
+        Rules.ListRules.Map(rules);
+        Rules.CreateRule.Map(rules);
+        Rules.UpdateRule.Map(rules);
+        Rules.DeleteRule.Map(rules);
     }
 }

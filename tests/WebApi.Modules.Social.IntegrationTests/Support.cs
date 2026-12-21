@@ -7,6 +7,10 @@ using soft.square.net.WebApi.Modules.Social.Core;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
+using soft.square.net.WebApi.Modules.Social.Core.Rules;
+using soft.square.net.WebApi.Modules.Social.UseCases.Events;
+using soft.square.net.WebApi.Modules.Social.UseCases.Rules;
+using soft.square.net.WebApi.Modules.Social.UseCases.Scheduling;
 using soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Social.IntegrationTests.Data;
 using soft.square.net.WebApi.Modules.Social.UseCases;
@@ -111,6 +115,7 @@ public sealed class Harness : IDisposable
     public EfRepository<SocialDbContext, SocialAccount> Accounts { get; }
     public EfRepository<SocialDbContext, SocialPost> Posts { get; }
     public EfRepository<SocialDbContext, AuditEntry> Audit { get; }
+    public EfRepository<SocialDbContext, SocialRule> Rules { get; }
     public EfRepository<SocialDbContext, OAuthState> States { get; }
     public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.PlatformSettings> SettingsRepo { get; }
     public PlatformApps Apps { get; }
@@ -125,7 +130,7 @@ public sealed class Harness : IDisposable
         Access.UserId.Returns(user);
         Access.ActorId.Returns((string?)null);
         Context = _db.For(Tenant);
-        Accounts = new(Context); Posts = new(Context); Audit = new(Context); States = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
+        Accounts = new(Context); Posts = new(Context); Audit = new(Context); Rules = new(Context); States = new(Context); SettingsRepo = new(Context); Apps = new(SettingsRepo);
         var tenant = Substitute.For<ITenantContext>();
         tenant.Tenant.Returns(new TenantInfo(Tenant, Tenant, TenantStatus.Active, [], "", ""));
         Secrets = new SocialSecrets(Vault, tenant);
@@ -136,7 +141,17 @@ public sealed class Harness : IDisposable
 
     public void SignInAs(string user) => Access.UserId.Returns(user);
 
-    public PostNowHandler PostNow() => new(Stories, Networks, Secrets, Accounts, Posts, AuditTrail, Access, Options, Clock);
+    public PostSender Sender => new(Secrets, Accounts, Posts, AuditTrail, Options, Clock);
+    public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
+    public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
+    public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance);
+    public ScheduledPostRunner Runner => new(Posts, Accounts, Networks, Sender, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduledPostRunner>.Instance);
+    public SendPostHandler SendPost() => new(Guard, Sender, Access);
+    public SchedulePostHandler SchedulePost() => new(Guard, Posts, AuditTrail, Access, Clock);
+    public CancelPostHandler CancelPost() => new(Guard, Posts, AuditTrail);
+    public CreateRuleHandler CreateRule() => new(Rules, Accounts, AuditTrail, Access, Clock);
+    public UpdateRuleHandler UpdateRule() => new(Rules, Accounts, AuditTrail, Clock);
+    public DeleteRuleHandler DeleteRule() => new(Rules, AuditTrail);
     public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock);
     public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
     public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock);

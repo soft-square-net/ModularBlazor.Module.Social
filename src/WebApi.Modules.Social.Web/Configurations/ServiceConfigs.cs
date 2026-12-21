@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Contracts.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,6 +29,14 @@ public static class ServiceConfigs
         services.AddScoped<AccountConnector>();
         services.AddScoped<UseCases.Settings.PlatformApps>();
         services.AddScoped<FacebookPages>();
+        services.AddScoped<UseCases.Posts.PostSender>();
+        services.AddScoped<UseCases.Posts.DraftGuard>();
+        services.AddScoped<UseCases.Events.StoryEventsService>();
+        services.AddScoped<UseCases.Scheduling.ScheduledPostRunner>();
+
+        // Content's story events (the same types are the manifest's Subscriptions).
+        foreach (var type in UseCases.Events.SocialEvents.Subscriptions)
+            services.AddIntegrationHandler<UseCases.Events.StoryEventHandler>(type);
 
         services.AddMediatorSourceGen();
         return services;

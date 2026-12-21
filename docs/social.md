@@ -54,6 +54,16 @@ list, and sends.
 the same account: the first post is returned (`alreadySent`) and nothing is sent; a `Failed` post is retried on the same row
 (`attempts` counts); one that is `Posting` is a conflict. A new live version of the story is a new post.
 
+## Rules, drafts, events and the scheduler
+
+See the README ("Rules, drafts and the scheduler (S2)") for the behaviour. In short: Content's `post-published` makes a
+**draft** per matching rule, `post-updated` flags unsent drafts, `post-unpublished` flags every post and deletes none; a person
+sends, edits, schedules or cancels a draft; the hosted `SocialScheduler` sends due scheduled posts under a per-post lease
+(owner, expiry, `Version` as the concurrency token) and retries transient failures. All sending goes through one class,
+`PostSender`, shared by Post now, Send and the scheduler: it reveals the token for the one call, stores the result, audits.
+UTM tags (`utm_source` = network, `utm_medium`, `utm_campaign` from settings) are added when the post is made, so what is
+stored and audited is the link that was sent. S3 will add an approval step (Elsa) and the choice to post without a click.
+
 ## Secrets
 
 - Tokens are stored through the platform's `ISecretVault`; the database holds only the opaque reference, and no API ever

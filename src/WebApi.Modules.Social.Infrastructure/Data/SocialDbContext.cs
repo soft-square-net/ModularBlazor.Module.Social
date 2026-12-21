@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Modules.Social.Core;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
 using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
+using soft.square.net.WebApi.Modules.Social.Core.Rules;
 
 namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data;
 
@@ -23,8 +24,21 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
     public DbSet<SocialPost> Posts => Set<SocialPost>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
+    public DbSet<SocialRule> Rules => Set<SocialRule>();
     public DbSet<PlatformSettings> Settings => Set<PlatformSettings>();
 
-    protected override void ConfigureModel(ModelBuilder modelBuilder) =>
+    protected override void ConfigureModel(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        // SQLite (the tests' in-memory database) cannot sort DateTimeOffset; stored as UTC ticks it can. The other engines keep
+        // their own column types, so the migrations are not affected.
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+            foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
+                         .Where(p => p.ClrType == typeof(DateTimeOffset) || p.ClrType == typeof(DateTimeOffset?)).ToList())
+                property.SetValueConverter(property.ClrType == typeof(DateTimeOffset)
+                    ? new Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter()
+                    : new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset?, long?>(
+                        v => v == null ? null : v.Value.UtcTicks, v => v == null ? null : new DateTimeOffset(v.Value, TimeSpan.Zero)));
+    }
 }

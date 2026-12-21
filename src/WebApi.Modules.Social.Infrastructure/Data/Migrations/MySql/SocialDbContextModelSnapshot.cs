@@ -250,6 +250,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Error")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -271,6 +274,16 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
+                    b.Property<int>("LastEventVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("LinkUrl")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -289,8 +302,19 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<Guid?>("RuleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<int>("State")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("StoryChangedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("StoryId")
                         .IsRequired()
@@ -307,6 +331,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                         .HasMaxLength(4000)
                         .HasColumnType("varchar(4000)");
 
+                    b.Property<DateTime?>("UnpublishedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
@@ -322,7 +349,75 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
 
                     b.HasIndex("TenantId", "StoryId");
 
+                    b.HasIndex("TenantId", "State", "DueAt");
+
                     b.ToTable("social_posts", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Rules.SocialRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CategoryIds")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Cultures")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("SectionPaths")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("TextTemplate")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.ToTable("social_rules", (string)null);
                 });
 #pragma warning restore 612, 618
         }

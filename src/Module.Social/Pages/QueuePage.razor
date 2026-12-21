@@ -26,7 +26,7 @@
         <div class="mud-input-wrapper mud-input-wrapper--dense">
           <select id="social-q-state" class="mud-input-slot" @bind="_state" @bind:after="FilterAsync">
             <option value="">@L["All"]</option>
-            @foreach (var state in new[] { "Posted", "Failed", "Posting", "Deleted" })
+            @foreach (var state in new[] { "Draft", "Scheduled", "Posted", "Failed", "Posting", "Cancelled", "Deleted" })
             {
               <option value="@state">@Chip(state).Text</option>
             }
@@ -74,6 +74,18 @@
                 <td>
                   <span class="social-chip social-chip-@chip.Tone">@chip.Text</span>
                   @if (post.Attempts > 1) { <span class="social-muted"> ×@post.Attempts</span> }
+                  @if (post.DueAt is not null && post.State == "Scheduled")
+                  {
+                    <div class="mud-typography mud-typography-caption social-muted">@L["Due"] @When(post.DueAt)</div>
+                  }
+                  @if (post.UnpublishedAt is not null)
+                  {
+                    <div class="mud-typography mud-typography-caption social-error">@L["The story was taken down; the post is kept."]</div>
+                  }
+                  else if (post.StoryChangedAt is not null && (post.State == "Draft" || post.State == "Scheduled"))
+                  {
+                    <div class="mud-typography mud-typography-caption social-warn">@L["The story changed after this draft was made: check the text."]</div>
+                  }
                   @if (post.Error is not null)
                   {
                     <div class="mud-typography mud-typography-caption social-error"><bdi>@post.Error</bdi></div>
@@ -89,6 +101,25 @@
                     @if (CanPublish && post.State == "Failed")
                     {
                       <a class="mud-button-root mud-button-text mud-button-primary mud-button-small" href="@("social/post-now/" + Uri.EscapeDataString(post.StoryId) + "?culture=" + Uri.EscapeDataString(post.Culture))">@L["Try again"]</a>
+                    }
+                    @if (CanPublish && post.State is "Draft" or "Scheduled" or "Cancelled")
+                    {
+                      @if (_editingId == post.Id)
+                      {
+                        <textarea class="social-teaser" dir="auto" @bind="_editText" @bind:event="oninput"></textarea>
+                        <input type="datetime-local" dir="ltr" @bind="_dueAt" />
+                        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SendAsync(post)" disabled="@Busy">@L["Send now"]</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ScheduleAsync(post)" disabled="@Busy">@L["Schedule"]</button>
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => _editingId = null">@L["Close"]</button>
+                      }
+                      else
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenEditor(post)" disabled="@Busy">@(post.State == "Cancelled" ? L["Send again"] : L["Edit and send"])</button>
+                      }
+                    }
+                    @if (CanPublish && post.State is "Draft" or "Scheduled" or "Failed")
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => CancelAsync(post)" disabled="@Busy">@L["Cancel the post"]</button>
                     }
                     @if (CanPublish && post.State == "Posted")
                     {
@@ -136,6 +167,40 @@
   private string _state = "";
   private string _network = "";
   private Guid? _confirming;
+  private Guid? _editingId;
+  private string _editText = "";
+  private DateTime _dueAt = DateTime.Now.AddHours(1);
+
+  private void OpenEditor(PostDto post) { _editingId = post.Id; _editText = post.Text; _dueAt = post.DueAt?.LocalDateTime ?? DateTime.Now.AddHours(1); }
+
+  private async Task SendAsync(PostDto post)
+  {
+    await RunAsync(async () => await Api.SendPostAsync(post.Id, new SendRequest { Text = _editText }), async () =>
+    {
+      _editingId = null;
+      await MudTail.ToastAsync(L["The post was sent."], "success");
+      await LoadAsync();
+    });
+  }
+
+  private async Task ScheduleAsync(PostDto post)
+  {
+    await RunAsync(async () => await Api.SchedulePostAsync(post.Id, new ScheduleRequest { DueAt = new DateTimeOffset(_dueAt), Text = _editText }), async () =>
+    {
+      _editingId = null;
+      await MudTail.ToastAsync(L["The post is scheduled."], "success");
+      await LoadAsync();
+    });
+  }
+
+  private async Task CancelAsync(PostDto post)
+  {
+    await RunAsync(async () => await Api.CancelPostAsync(post.Id), async () =>
+    {
+      await MudTail.ToastAsync(L["The post is cancelled."], "success");
+      await LoadAsync();
+    });
+  }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {

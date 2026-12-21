@@ -21,6 +21,8 @@ public sealed class SocialOptions
 
     public TelegramOptions Telegram { get; set; } = new();
     public FacebookOptions Facebook { get; set; } = new();
+    public UtmOptions Utm { get; set; } = new();
+    public SchedulerOptions Scheduler { get; set; } = new();
     public LegalEntityOptions LegalEntity { get; set; } = new();
 }
 
@@ -50,6 +52,28 @@ public sealed class FacebookOptions
     public string PostMode { get; set; } = "link";
 
     public bool Configured => AppId.Length > 0 && AppSecret.Length > 0 && RedirectUri.Length > 0;
+}
+
+public sealed class UtmOptions
+{
+    /// <summary>Add utm_source (the network), utm_medium and utm_campaign to the link a post carries.</summary>
+    public bool Enabled { get; set; } = true;
+    public string Medium { get; set; } = "social";
+    public string Campaign { get; set; } = "newsroom";
+}
+
+public sealed class SchedulerOptions
+{
+    /// <summary>Whether this replica runs the scheduler (scheduled posts and their retries).</summary>
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 30;
+    /// <summary>How long a replica holds a post it picked; a crashed replica's hold runs out after this.</summary>
+    public int LeaseSeconds { get; set; } = 120;
+    public int BatchSize { get; set; } = 10;
+    /// <summary>Tries of a scheduled post (the first included) before it is left as failed.</summary>
+    public int MaxAttempts { get; set; } = 3;
+    /// <summary>Wait before the next try, times the attempt number.</summary>
+    public int RetryMinutes { get; set; } = 5;
 }
 
 public sealed class LegalEntityOptions

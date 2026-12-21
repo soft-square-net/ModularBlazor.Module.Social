@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Modules.Social.Core;
+using soft.square.net.WebApi.Modules.Social.Core.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using soft.square.net.WebApi.Modules.Social.Core.Accounts;
@@ -49,6 +50,10 @@ public sealed class PostConfiguration : IEntityTypeConfiguration<SocialPost>
         post.Property(p => p.CreatedBy).HasMaxLength(SocialAccount.UserIdLength);
         post.Property(p => p.ActedBy).HasMaxLength(SocialAccount.UserIdLength);
         post.Property(p => p.Version).IsConcurrencyToken();
+        post.Property(p => p.Source).HasMaxLength(20);
+        post.Property(p => p.LeaseOwner).HasMaxLength(200);
+        // The scheduler's query: scheduled posts by due time.
+        post.HasIndex(p => new { p.TenantId, p.State, p.DueAt });
         // The idempotency record: a story version goes to an account once.
         post.HasIndex(p => new { p.TenantId, p.IdempotencyKey }).IsUnique();
         post.HasIndex(p => new { p.TenantId, p.CreatedAt });
@@ -92,5 +97,21 @@ public sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<Pla
         settings.Property(s => s.UpdatedBy).HasMaxLength(SocialAccount.UserIdLength);
         // One row per tenant: a second concurrent first save loses on this index.
         settings.HasIndex(s => s.TenantId).IsUnique();
+    }
+}
+
+public sealed class RuleConfiguration : IEntityTypeConfiguration<SocialRule>
+{
+    public void Configure(EntityTypeBuilder<SocialRule> rule)
+    {
+        rule.ToTable("rules");
+        rule.Property(r => r.Name).HasMaxLength(SocialRule.NameLength);
+        rule.Property(r => r.Cultures).HasMaxLength(SocialRule.ListLength);
+        rule.Property(r => r.SectionPaths).HasMaxLength(SocialRule.ListLength);
+        rule.Property(r => r.CategoryIds).HasMaxLength(SocialRule.ListLength);
+        rule.Property(r => r.TextTemplate).HasMaxLength(SocialRule.TemplateLength);
+        rule.Property(r => r.CreatedBy).HasMaxLength(SocialAccount.UserIdLength);
+        rule.Property(r => r.Version).IsConcurrencyToken();
+        rule.HasIndex(r => new { r.TenantId, r.Name });
     }
 }

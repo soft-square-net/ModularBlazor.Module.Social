@@ -28,7 +28,7 @@ public class PostNowTests : IDisposable
         Assert.Equal("Posted", result.Value.State);
         Assert.False(result.Value.AlreadySent);
         Assert.Equal("ext-1", result.Value.ExternalId);
-        Assert.Equal("https://news.test/ar/story1", result.Value.LinkUrl);
+        Assert.Equal("https://news.test/ar/story1?utm_source=telegram&utm_medium=social&utm_campaign=newsroom", result.Value.LinkUrl);
         Assert.Equal(1, _h.Telegram.Publishes);
         Assert.Equal("TG-TOKEN", _h.Telegram.Published[0].Credential); // the token was read from the vault for the one call
         Assert.Equal("https://news.test/i.jpg", _h.Telegram.Published[0].ImageUrl);

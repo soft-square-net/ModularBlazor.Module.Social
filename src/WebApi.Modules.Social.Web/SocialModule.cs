@@ -36,11 +36,23 @@ public sealed class SocialModule : IRuntimeModule
             ["Social:Facebook:Scopes"] = "pages_show_list,pages_read_engagement,pages_manage_posts",
             ["Social:Facebook:PostMode"] = "link",
             // "organization" reads the legal entity from Module.Organization; "stub" is for development without it.
+            // Links: UTM tags added to the story's address in a post.
+            ["Social:Utm:Enabled"] = "true",
+            ["Social:Utm:Medium"] = "social",
+            ["Social:Utm:Campaign"] = "newsroom",
+            // The scheduler (scheduled posts and their retries): poll, lease and retry settings.
+            ["Social:Scheduler:Enabled"] = "true",
+            ["Social:Scheduler:PollSeconds"] = "30",
+            ["Social:Scheduler:LeaseSeconds"] = "120",
+            ["Social:Scheduler:BatchSize"] = "10",
+            ["Social:Scheduler:MaxAttempts"] = "3",
+            ["Social:Scheduler:RetryMinutes"] = "5",
             ["Social:LegalEntity:Source"] = "organization",
             // For the stub only: Until Organization's legal-entity contract exists the check is a stub: "true" means complete.
             ["Social:LegalEntity:StubComplete"] = "true"
         },
-        Permissions = SocialPermissions.All
+        Permissions = SocialPermissions.All,
+        Subscriptions = UseCases.Events.SocialEvents.Subscriptions
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

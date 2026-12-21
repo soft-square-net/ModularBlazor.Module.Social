@@ -167,6 +167,9 @@ public abstract class SocialPageBase : ComponentBase, IDisposable
         "Posted" => (L["Posted"], "ok"),
         "Failed" => (L["Failed"], "error"),
         "Deleted" => (L["Deleted"], "muted"),
+        "Draft" => (L["Draft"], "warn"),
+        "Scheduled" => (L["Scheduled"], "warn"),
+        "Cancelled" => (L["Cancelled"], "muted"),
         _ => (status, "muted")
     };
 }

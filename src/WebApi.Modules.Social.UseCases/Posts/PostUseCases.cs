@@ -23,13 +23,17 @@ public sealed class PreviewTeaserHandler(IPublishedStorySource stories, SocialNe
 
         var text = TeaserText.FromTitle(story.Title);
         var limits = SocialNetworkKeys.All.Select(networks.Get).OfType<ISocialNetwork>()
-            .Select(n => new NetworkLimit(n.Key, n.Limit(story.ImageUrl is not null), n.Measure(text, link), n.Measure("", link))).ToList();
+            .Select(n => new NetworkLimit(n.Key, n.Limit(story.ImageUrl is not null), n.Measure(text, StoryLinks.Tagged(link, n.Key, options.Value)), n.Measure("", StoryLinks.Tagged(link, n.Key, options.Value)))).ToList();
         return new TeaserDto(story.PublicId, story.Culture, story.Languages, story.Title, text, link, story.ImageUrl, story.Revision, limits);
     }
 }
 
 public static class StoryLinks
 {
+    /// <summary>The link with the UTM tags of the settings (source = the network); unchanged when UTM is off.</summary>
+    public static string Tagged(string link, string network, SocialOptions options) =>
+        options.Utm.Enabled ? Utm.Add(link, network, options.Utm.Medium, options.Utm.Campaign) : link;
+
     /// <summary>The story's full address: the site's public address plus its path; null when the base is not a full http(s) address.</summary>
     public static string? Absolute(string? siteBase, string path)
     {
@@ -45,8 +49,8 @@ public static class StoryLinks
 /// </summary>
 public sealed record PostNowCommand(string StoryId, string? Culture, Guid AccountId, string Text, bool IncludeImage = true) : ICommand<Result<PostDto>>;
 
-public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts,
-    IRepository<SocialPost> posts, AuditTrail audit, IAccessScopes access, IOptions<SocialOptions> options, TimeProvider clock)
+public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks networks, PostSender sender, IRepository<SocialAccount> accounts,
+    IRepository<SocialPost> posts, IAccessScopes access, IOptions<SocialOptions> options, TimeProvider clock)
     : ICommandHandler<PostNowCommand, Result<PostDto>>
 {
     public async ValueTask<Result<PostDto>> Handle(PostNowCommand command, CancellationToken ct)
@@ -66,6 +70,7 @@ public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks
         if (story is null) return Result<PostDto>.NotFound("That story is not published.");
         var link = StoryLinks.Absolute(options.Value.SiteBaseUrl, story.Path);
         if (link is null) return Result<PostDto>.Conflict("The site's public address is not set (the setting Social:SiteBaseUrl).");
+        link = StoryLinks.Tagged(link, account.Network, options.Value);
         var image = command.IncludeImage ? story.ImageUrl : null;
 
         var text = command.Text.Trim();
@@ -104,40 +109,7 @@ public sealed class PostNowHandler(IPublishedStorySource stories, SocialNetworks
             }
         }
 
-        return await SendAsync(post, account, provider, ct);
-    }
-
-    private async Task<Result<PostDto>> SendAsync(SocialPost post, SocialAccount account, ISocialNetwork provider, CancellationToken ct)
-    {
-        string token;
-        try { token = await secrets.RevealTokenAsync(account.Id, account.SecretRef!, ct); }
-        catch (System.Security.Cryptography.CryptographicException)
-        {
-            // The key ring no longer opens it: the account has to be connected again.
-            return await FailAsync(post, account, new NetworkError(NetworkErrorKind.Token, "The stored token cannot be read any more; connect the account again."), ct);
-        }
-
-        var outcome = await provider.PublishAsync(new PublishRequest(token, account.ExternalId, post.Text, post.LinkUrl, post.ImageUrl, post.Culture), ct);
-        if (!outcome.Ok) return await FailAsync(post, account, outcome.Error!, ct);
-
-        post.MarkPosted(outcome.Value!.ExternalId, outcome.Value.Url, clock.GetUtcNow());
-        await posts.UpdateAsync(post, ct);
-        await audit.RecordAsync(AuditActions.PostSent, account.Id, post.Id, $"{post.Network}: story {post.StoryId}", ct);
-        return PostDto.From(post, account.DisplayName);
-    }
-
-    private async Task<Result<PostDto>> FailAsync(SocialPost post, SocialAccount account, NetworkError error, CancellationToken ct)
-    {
-        post.MarkFailed(error.Message);
-        await posts.UpdateAsync(post, ct);
-        await audit.RecordAsync(AuditActions.PostFailed, account.Id, post.Id, $"{error.Kind}: {error.Message}", ct);
-        if (error.Kind == NetworkErrorKind.Token)
-        {
-            account.MarkNeedsReconnect(error.Message);
-            await accounts.UpdateAsync(account, ct);
-            await audit.RecordAsync(AuditActions.AccountNeedsReconnect, account.Id, null, error.Message, ct);
-        }
-        return PostDto.From(post, account.DisplayName); // saved as failed: the list shows why, and posting again retries it
+        return await sender.SendAsync(post, account, provider, ct);
     }
 }
 

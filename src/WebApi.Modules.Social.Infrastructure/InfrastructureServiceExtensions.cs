@@ -31,6 +31,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ISocialNetwork, FacebookNetwork>();
         services.AddScoped<IFacebookOAuth, FacebookOAuth>();
 
+        services.AddHostedService<Scheduling.SocialScheduler>();
+
         services.AddHttpContextAccessor();
         services.AddScoped<SocialGateway>();
         services.AddScoped<IPublishedStorySource, ContentStorySource>();

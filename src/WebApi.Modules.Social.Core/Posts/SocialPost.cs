@@ -7,7 +7,25 @@ public enum SocialPostState
     Posted = 1,
     Failed = 2,
     /// <summary>Taken down on the network again.</summary>
-    Deleted = 3
+    Deleted = 3,
+    /// <summary>Made by a rule (or kept back): waits for a person to send, edit or schedule it. Nothing is sent by itself.</summary>
+    Draft = 4,
+    /// <summary>Waits for <see cref="SocialPost.DueAt"/>; the scheduler sends it (under a lease) when it is due.</summary>
+    Scheduled = 5,
+    /// <summary>Stopped by a person before it was sent. Kept in the history; it can still be sent by hand.</summary>
+    Cancelled = 6
+}
+
+public static class StoryEventKinds
+{
+    public const string Updated = "updated";
+    public const string Unpublished = "unpublished";
+}
+
+public static class PostSources
+{
+    public const string Manual = "manual";
+    public const string Rule = "rule";
 }
 
 /// <summary>
@@ -53,6 +71,21 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
     public DateTimeOffset? DeletedAt { get; private set; }
     public int Version { get; private set; }
 
+    /// <summary>Where it came from: <see cref="PostSources.Manual"/> (Post now) or <see cref="PostSources.Rule"/>.</summary>
+    public string Source { get; private set; } = PostSources.Manual;
+    public Guid? RuleId { get; private set; }
+    /// <summary>When a scheduled post is due.</summary>
+    public DateTimeOffset? DueAt { get; private set; }
+    /// <summary>Which scheduler replica holds the post, and until when (a lease: a crashed replica's claim runs out).</summary>
+    public string? LeaseOwner { get; private set; }
+    public DateTimeOffset? LeaseUntil { get; private set; }
+    /// <summary>The highest story event version applied (Content's post version only grows: an older event is dropped).</summary>
+    public int LastEventVersion { get; private set; }
+    /// <summary>Set when the story was taken down after this post was made. The post is not deleted; the queue shows the flag.</summary>
+    public DateTimeOffset? UnpublishedAt { get; private set; }
+    /// <summary>Set when the live story changed while this post was still unsent: check the text again.</summary>
+    public DateTimeOffset? StoryChangedAt { get; private set; }
+
     /// <summary>One post per story version, network and account.</summary>
     public static string KeyOf(string storyId, string revision, string network, Guid accountId) =>
         $"{storyId}|{revision}|{network}|{accountId:N}";
@@ -72,22 +105,130 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
         return post;
     }
 
-    /// <summary>Another try of a failed post, with the text as it is now.</summary>
+    /// <summary>A draft a rule made: nothing is sent until a person acts. The link already carries the UTM tags.</summary>
+    public static SocialPost Draft(string storyId, string revision, string culture, string network, Guid accountId, string text, string linkUrl,
+        string? imageUrl, Guid ruleId, int eventVersion, DateTimeOffset now)
+    {
+        var post = Begin(storyId, revision, culture, network, accountId, text, linkUrl, imageUrl, "rule", null, now);
+        post.State = SocialPostState.Draft;
+        post.Attempts = 0;
+        post.Source = PostSources.Rule;
+        post.RuleId = ruleId;
+        post.LastEventVersion = eventVersion;
+        return post;
+    }
+
+    /// <summary>Another try of a failed post, or the send of a draft, a scheduled or a cancelled one, with the text as it is now.</summary>
     public void Retry(string text, string linkUrl, string? imageUrl, string by, string? actedBy)
     {
-        if (State != SocialPostState.Failed) throw new DomainException("Only a failed post can be tried again.");
+        if (State is not (SocialPostState.Failed or SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Cancelled))
+            throw new DomainException("Only a failed, draft, scheduled or cancelled post can be sent.");
         SetContent(text, linkUrl, imageUrl);
         State = SocialPostState.Posting;
         Error = null;
+        DueAt = null;
+        ClearLease();
         Attempts++;
         CreatedBy = by;
         ActedBy = actedBy;
         Version++;
     }
 
+    /// <summary>Changes the text of a post that is not sent yet (edit before send).</summary>
+    public void Edit(string text)
+    {
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
+            throw new DomainException("Only a post that is not sent can be edited.");
+        SetContent(text, LinkUrl, ImageUrl);
+        Version++;
+    }
+
+    /// <summary>Sends it later: <paramref name="by"/> is the person who answers for it (their right to post to the account is checked now and again when it goes out).</summary>
+    public void Schedule(DateTimeOffset dueAt, string by, string? actedBy)
+    {
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed or SocialPostState.Cancelled))
+            throw new DomainException("Only a draft, scheduled, failed or cancelled post can be scheduled.");
+        State = SocialPostState.Scheduled;
+        DueAt = dueAt;
+        CreatedBy = by;
+        ActedBy = actedBy;
+        Error = null;
+        ClearLease();
+        Version++;
+    }
+
+    public void Cancel()
+    {
+        if (State is not (SocialPostState.Draft or SocialPostState.Scheduled or SocialPostState.Failed))
+            throw new DomainException("Only a draft, scheduled or failed post can be cancelled.");
+        State = SocialPostState.Cancelled;
+        DueAt = null;
+        ClearLease();
+        Version++;
+    }
+
+    /// <summary>
+    /// The scheduler's claim: a scheduled post that is due and whose lease is free or has run out is held by
+    /// <paramref name="owner"/> until <paramref name="until"/>. <see cref="Version"/> is the concurrency token, so when two
+    /// replicas claim the same row only one save succeeds.
+    /// </summary>
+    public bool TryClaim(string owner, DateTimeOffset now, DateTimeOffset until)
+    {
+        if (State != SocialPostState.Scheduled || DueAt is not { } due || due > now) return false;
+        if (LeaseUntil is { } held && held > now && LeaseOwner != owner) return false;
+        LeaseOwner = owner;
+        LeaseUntil = until;
+        Version++;
+        return true;
+    }
+
+    /// <summary>The claimed post goes out now (the lease holder only).</summary>
+    public void BeginScheduledSend(string owner)
+    {
+        if (State != SocialPostState.Scheduled || LeaseOwner != owner) throw new DomainException("Only the lease holder can send a scheduled post.");
+        State = SocialPostState.Posting;
+        Attempts++;
+        Error = null;
+        Version++;
+    }
+
+    /// <summary>A scheduled send failed for a reason that may pass (network down, rate limit): try again at <paramref name="dueAt"/>.</summary>
+    public void Reschedule(DateTimeOffset dueAt, string error)
+    {
+        if (State != SocialPostState.Posting) throw new DomainException("Only a post being sent can be rescheduled.");
+        State = SocialPostState.Scheduled;
+        DueAt = dueAt;
+        Error = error.Length <= ErrorLength ? error : error[..ErrorLength];
+        ClearLease();
+        Version++;
+    }
+
+    /// <summary>
+    /// The story changed or came down (Content's events). Only the highest version counts, so a late or repeated event does
+    /// nothing. An unpublished story is flagged on every post of it, sent or not, and never deleted; one that was scheduled is
+    /// held back as a draft. An update only flags what is not sent yet. Returns whether anything changed.
+    /// </summary>
+    public bool NoteStoryEvent(string kind, int eventVersion, DateTimeOffset now)
+    {
+        if (eventVersion <= LastEventVersion) return false;
+        LastEventVersion = eventVersion;
+        if (kind == StoryEventKinds.Unpublished)
+        {
+            UnpublishedAt = now;
+            if (State == SocialPostState.Scheduled) { State = SocialPostState.Draft; DueAt = null; ClearLease(); }
+        }
+        else if (State is SocialPostState.Draft or SocialPostState.Scheduled) StoryChangedAt = now;
+        Version++;
+        return true;
+    }
+
+    private void ClearLease() { LeaseOwner = null; LeaseUntil = null; }
+
     public void MarkPosted(string externalId, string? externalUrl, DateTimeOffset now)
     {
         if (State != SocialPostState.Posting) throw new DomainException("Only a post being sent can be marked posted.");
+        ClearLease();
+        DueAt = null;
         State = SocialPostState.Posted;
         ExternalId = externalId;
         ExternalUrl = externalUrl;
@@ -100,6 +241,8 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
     {
         if (State != SocialPostState.Posting) throw new DomainException("Only a post being sent can fail.");
         State = SocialPostState.Failed;
+        ClearLease();
+        DueAt = null;
         Error = error.Length <= ErrorLength ? error : error[..ErrorLength];
         Version++;
     }

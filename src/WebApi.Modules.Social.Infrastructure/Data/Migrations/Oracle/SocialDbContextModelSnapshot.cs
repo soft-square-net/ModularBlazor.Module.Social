@@ -253,6 +253,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<string>("Error")
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
@@ -274,6 +277,16 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(2000)
                         .HasColumnType("NVARCHAR2(2000)");
 
+                    b.Property<int>("LastEventVersion")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<string>("LinkUrl")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -292,8 +305,19 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(40)
                         .HasColumnType("NVARCHAR2(40)");
 
+                    b.Property<Guid?>("RuleId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
                     b.Property<int>("State")
                         .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset?>("StoryChangedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<string>("StoryId")
                         .IsRequired()
@@ -310,6 +334,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(4000)
                         .HasColumnType("NCLOB");
 
+                    b.Property<DateTimeOffset?>("UnpublishedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("NUMBER(10)");
@@ -325,7 +352,75 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
 
                     b.HasIndex("TenantId", "StoryId");
 
+                    b.HasIndex("TenantId", "State", "DueAt");
+
                     b.ToTable("social_posts", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Rules.SocialRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("CategoryIds")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("Cultures")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("SectionPaths")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("TextTemplate")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.ToTable("social_rules", (string)null);
                 });
 #pragma warning restore 612, 618
         }

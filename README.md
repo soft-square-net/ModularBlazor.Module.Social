@@ -3,8 +3,9 @@
 Social: a runtime module of the [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platform) platform, in
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers. It lets a newsroom connect its
 **Telegram channel** and **Facebook Page** and post a published story to them by hand, with an editable teaser, keeping
-the result. This is phase **S0 + S1** of the plan in `social-module-research.md` (events, scheduling, more networks and
-statistics are S2 and later).
+the result. This is phases **S0 + S1 + S2** of the plan in `social-module-research.md`: post by hand, and **rules** that turn
+published Content stories into **drafts** for an account, which a person sends, edits, schedules or cancels (a scheduler
+with a lease sends the scheduled ones). More networks, approval workflow (Elsa) and statistics are S3 and later.
 
 > **Not yet tested against the real networks.** Every provider test runs against a hand-written HTTP handler. Nothing
 > here has ever talked to Telegram or Facebook; see "What is stubbed and untested" below before relying on it.
@@ -33,6 +34,7 @@ The module's id, route prefix and database schema are `social`.
 | `social.accounts.manage` | Connect and disconnect accounts, choose who may post to each. Never held while acting as another user (`BlockedWhileActing`). |
 | `social.publish` | Preview the teaser, post a story, delete such a post. Also limited per account by its poster list. |
 | `social.analytics.read` | Read the post history. |
+| `social.rules.manage` | Create, change and delete the rules that make drafts. |
 | `social.settings.read` | Read the readiness and the Settings page (read-only). |
 | `social.settings.manage` | Change the platform apps' contact mailbox (the Settings page). Blocked while acting. |
 
@@ -50,6 +52,11 @@ The module's id, route prefix and database schema are `social`.
 | `GET /settings`, `PUT /settings` | read: settings.read or manage; change: `social.settings.manage` | the platform apps' contact mailbox (validated email, audited) and the owning organization's primary domain (read-only) |
 | `GET /posts` | publish or analytics.read | history |
 | `DELETE /posts/{id}` | `social.publish` | take the post down on the network |
+| `POST /posts/{id}/send` | `social.publish` | send a draft (or a scheduled, failed or cancelled post) now; optional edited text |
+| `POST /posts/{id}/schedule` | `social.publish` | send it later (`dueAt`, optional edited text); the scheduler sends it |
+| `POST /posts/{id}/cancel` | `social.publish` | stop a draft, scheduled or failed post (kept in the history) |
+| `GET /rules` | `social.rules.manage` or accounts.manage | the rules |
+| `POST /rules`, `PUT /rules/{id}`, `DELETE /rules/{id}` | `social.rules.manage` | create, change (also on/off), delete a rule |
 
 ## Settings (section `Social`)
 
@@ -67,6 +74,10 @@ the real ones only in the host's settings, never in this repository.**
 | `Social:Facebook:PostMode` | `link` | `link` (image from the page's Open Graph tags) or `photo` |
 | `Social:LegalEntity:Source` | `organization` | `organization` or `stub` |
 | `Social:LegalEntity:StubComplete` | `true` | Stub only: complete or not; `false` shows the Connect gate |
+| `Social:Utm:Enabled` / `Medium` / `Campaign` | `true` / `social` / `newsroom` | UTM tags added to the story link of every post (`utm_source` is the network). A tag the link already has is kept. |
+| `Social:Scheduler:Enabled` | `true` | Whether this replica runs the scheduler |
+| `Social:Scheduler:PollSeconds` / `LeaseSeconds` / `BatchSize` | `30` / `120` / `10` | Poll interval, how long a replica holds a post it picked, posts per tenant per pass |
+| `Social:Scheduler:MaxAttempts` / `RetryMinutes` | `3` / `5` | Tries of a scheduled post (first included); wait before the next, times the attempt number |
 | `Social:MaxPageSize` | `100` | Largest page of a list |
 
 ## The legal-entity gate (Organization's contract)
@@ -108,6 +119,38 @@ value). It is kept as one row per tenant in the module's schema (`platform_setti
 tenant that owns the platform apps. The signer of the platform apps (the head of the owning organization's Development
 unit) is **not modelled yet**: it is to be read from Organization, and the reader shape above has no field for it.
 
+## Rules, drafts and the scheduler (S2)
+
+**Listening.** The module subscribes to `content.post-published.v1`, `content.post-updated.v1` and
+`content.post-unpublished.v1` (manifest `Subscriptions`, one `IIntegrationEventHandler`). It reads only `publicId`,
+`version`, `categories`, `unitPath`, `languages` and `postKind` from the data, with its own record (no reference to
+Content.Contracts). The handler runs in the tenant's scope and in one transaction with the platform's inbox row; a failure
+is thrown, so the platform redelivers it.
+
+**Rules.** A `SocialRule` names an account and optional filters: languages (in order of preference; empty: the story's
+first), sections (unit paths; a story matches at or below one, whole segments only) and categories (any one). The text
+template is `{title}` plus whatever the editor adds (an emoji, a hashtag); the title is made right-to-left safe as in Post
+now, and the story link (with UTM tags) is added by the network. Rules never send anything.
+
+**Published** → one `Draft` post per matching enabled rule, story version, network and account (the same unique key as Post
+now, so a repeated event or two rules for one account make one draft, and a version already posted by hand is skipped). The
+account must be connected and the story live.
+**Updated** → unsent drafts and scheduled posts are flagged ("the story changed: check the text"); a posted one is left alone.
+**Unpublished** → every post of the story is flagged (`UnpublishedAt`), kept, and **never deleted on the network**; a
+scheduled one goes back to `Draft`, and a flagged post cannot be sent. Each post remembers the highest event version it has
+seen (`LastEventVersion`): an older or repeated event is dropped.
+
+**Drafts.** A person with `social.publish` (and the account's poster rights) sends a draft now, edits and sends, schedules
+it, or cancels it, from the Posts page. States: `Draft`, `Scheduled`, `Posting`, `Posted`, `Failed`, `Cancelled`, `Deleted`.
+
+**Scheduler.** `SocialScheduler` is a hosted service of the module's container. Every `PollSeconds` it visits each active
+tenant of `ITenantDirectory` in a tenant scope and sends the due scheduled posts. A post is first **claimed under a lease**
+(owner and expiry in the row; `Version` is the concurrency token, so two replicas cannot both save a claim); the lease runs
+out after `LeaseSeconds`, so a crashed replica's post is taken over. The poster's right to post to the account is checked
+again when it goes out. A failure that may pass (`Unavailable`, `RateLimited`) is rescheduled (wait ×attempt, or the
+network's retry-after if longer) up to `MaxAttempts`, then left `Failed`; a rejection or a token problem fails at once and
+the account needs reconnecting as before.
+
 ## What is stubbed and untested
 
 - **Never run against real Telegram or Facebook.** Request shapes, error-code mapping, limits (Telegram 1024/4096, Facebook 63206) and the Graph version (`v23.0`) are from documentation knowledge and are unverified. Whether Facebook's server-side flow accepts the PKCE parameters is unverified.
@@ -116,6 +159,14 @@ unit) is **not modelled yet**: it is to be read from Organization, and the reade
 - Content's public read has no version number: the story's `PublishedAt` (unix seconds) is the revision in the idempotency key.
 - Poster rules are user ids only (units are not enforced); a post stuck in `Posting` after a crash is not recovered automatically (a Conflict is returned).
 - `ISocialNetwork` is an internal interface, not yet a manifest provider contract.
+- **S2 is tested only with fakes and in-memory SQLite.** No real event bus or broker delivered an event to the handler; the
+  data shape is read from Content's contract file and my own copy of it. Two replicas were never run against one real
+  database: the lease is exercised by calling the runner twice, and the concurrency token (not a test) is what stops a
+  simultaneous claim. The scheduler's tenant loop (`ITenantDirectory`, `CreateTenantScope`) was never run in a host.
+- A post stuck in `Posting` (crash between claim and result) is not retried by the scheduler: checking the network first is a person's decision.
+- The scheduler loops over tenants every poll, with no per-tenant timers and no jitter; many tenants means many idle polls.
+- A rule's account and its poster list are checked when the draft is sent, not when the rule makes it. The person who schedules answers for the post.
+- UTM tags are also added to Post now (the link of a post is now `…?utm_source=<network>&utm_medium=social&utm_campaign=newsroom`).
 - Not run in the playground or the Blazor client in a browser: the Razor pages compile and their texts are checked, nothing more.
 
 ## Building

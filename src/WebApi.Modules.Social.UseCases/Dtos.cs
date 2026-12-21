@@ -16,11 +16,12 @@ public sealed record AccountDto(Guid Id, string Network, string ExternalId, stri
 
 public sealed record PostDto(Guid Id, string StoryId, string Revision, string Culture, string Network, Guid AccountId, string? AccountName,
     string State, string Text, string LinkUrl, string? ImageUrl, string? ExternalId, string? ExternalUrl, string? Error, int Attempts,
-    string CreatedBy, string? ActedBy, DateTimeOffset CreatedAt, DateTimeOffset? PostedAt, bool AlreadySent = false)
+    string CreatedBy, string? ActedBy, DateTimeOffset CreatedAt, DateTimeOffset? PostedAt, bool AlreadySent = false,
+    string Source = "manual", Guid? RuleId = null, DateTimeOffset? DueAt = null, DateTimeOffset? UnpublishedAt = null, DateTimeOffset? StoryChangedAt = null)
 {
     public static PostDto From(SocialPost p, string? accountName = null, bool alreadySent = false) =>
         new(p.Id, p.StoryId, p.Revision, p.Culture, p.Network, p.AccountId, accountName, p.State.ToString(), p.Text, p.LinkUrl, p.ImageUrl,
-            p.ExternalId, p.ExternalUrl, p.Error, p.Attempts, p.CreatedBy, p.ActedBy, p.CreatedAt, p.PostedAt, alreadySent);
+            p.ExternalId, p.ExternalUrl, p.Error, p.Attempts, p.CreatedBy, p.ActedBy, p.CreatedAt, p.PostedAt, alreadySent, p.Source, p.RuleId, p.DueAt, p.UnpublishedAt, p.StoryChangedAt);
 }
 
 public sealed record PostPage(IReadOnlyList<PostDto> Items, int Page, int PageSize, int Total);
@@ -57,3 +58,11 @@ public sealed record FacebookStartDto(string AuthorizeUrl, string State);
 public sealed record FacebookPageDto(string Id, string Name);
 /// <summary>After the code exchange: the account when there was one Page, else the Pages to choose from (no tokens in it).</summary>
 public sealed record FacebookCompleteDto(string State, AccountDto? Connected, IReadOnlyList<FacebookPageDto> Pages);
+
+/// <summary>A rule: which stories (language, section, category) become drafts for which account.</summary>
+public sealed record RuleDto(Guid Id, string Name, bool Enabled, Guid AccountId, string? AccountName, IReadOnlyList<string> Cultures,
+    IReadOnlyList<string> Sections, IReadOnlyList<string> Categories, string TextTemplate, string CreatedBy, DateTimeOffset UpdatedAt)
+{
+    public static RuleDto From(Core.Rules.SocialRule r, string? accountName = null) =>
+        new(r.Id, r.Name, r.Enabled, r.AccountId, accountName, r.CultureList, r.SectionList, r.CategoryList, r.TextTemplate, r.CreatedBy, r.UpdatedAt);
+}

@@ -57,3 +57,46 @@ public sealed class Delete : IEndpoint
     private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DeletePostCommand(id), ct)).ToOkResult();
 }
+
+/// <summary>POST /posts/{id}/send: send a draft (or a scheduled, failed or cancelled post) now, with its text as it is or as edited.</summary>
+public sealed class Send : IEndpoint
+{
+    public sealed record SendRequest(string? Text);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder posts) =>
+        posts.MapPost("/{id:guid}/send", HandleAsync)
+            .RequirePermission(SocialPermissions.Publish)
+            .WithName("Social_SendPost")
+            .WithSummary("Send a draft now.");
+
+    private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, SendRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SendPostCommand(id, request.Text), ct)).ToOkResult();
+}
+
+/// <summary>POST /posts/{id}/schedule: send it later; the scheduler sends it when it is due.</summary>
+public sealed class Schedule : IEndpoint
+{
+    public sealed record ScheduleRequest(DateTimeOffset DueAt, string? Text);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder posts) =>
+        posts.MapPost("/{id:guid}/schedule", HandleAsync)
+            .RequirePermission(SocialPermissions.Publish)
+            .WithName("Social_SchedulePost")
+            .WithSummary("Send a draft later, at a chosen time.");
+
+    private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, ScheduleRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SchedulePostCommand(id, request.DueAt, request.Text), ct)).ToOkResult();
+}
+
+/// <summary>POST /posts/{id}/cancel: stop a draft, scheduled or failed post.</summary>
+public sealed class Cancel : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder posts) =>
+        posts.MapPost("/{id:guid}/cancel", HandleAsync)
+            .RequirePermission(SocialPermissions.Publish)
+            .WithName("Social_CancelPost")
+            .WithSummary("Cancel a draft or a scheduled post.");
+
+    private static async Task<Results<Ok<PostDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CancelPostCommand(id), ct)).ToOkResult();
+}
