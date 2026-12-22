@@ -200,10 +200,24 @@ A pending post cannot be edited; it can be cancelled. Post now (S1) is a person'
 
 **Setting it up** (all outside this repository): `Elsa:Providers:social = social`; `Workflows:Domains:social:ClientId`/`ClientSecret`
 for the domain's own identity; grant that identity `social.workflow.command` in the tenant and the approvers
-`social.posts.approve` on their units; and **author the workflow definition** `social-post-approval` in Elsa Studio: an *Ask user*
-step with choices `approve` and `reject` and *Approvers of this record* = `approve`, then the provider steps *social approve* (decision
-step = the Ask user step, choice `approve`) and *social reject* (choice `reject`, input `reason`). **No default workflow file is
-shipped:** its JSON is Elsa's activity serialization, which I could not verify here, so it must be authored and published in Studio.
+`social.posts.approve` on their units; and the definition `social-post-approval` now **ships with the module**: `src/WebApi.Modules.Social.Web/Workflows/social-post-approval.v1.json`,
+named in the manifest's `DefaultWorkflows` and copied into the package. Its shape is the Elsa serialization used by the Archiving module's
+`archiving-access-request.v1.json` (it is not checked against an Elsa host here). Flow: **Start → Ask user** (*Approvers of this record* = `approve`,
+choices `approve` / `reject`, English and Arabic title, message and choice labels) **→** the provider step `social.approve` (decision step `ask`,
+choice `approve`, outcome `approved`) **or** `social.reject` (choice `reject`, outcome `rejected`) **→ Finish**. The `submitted` event is a *start* event, so
+the module's confirm answer names this definition (`Social:Approval:Definition`) and the engine starts it; no signal step is needed. Result for the post:
+**approved** → `Approved` (it can be sent, audit `post.approved`); **rejected** → back to `Draft` with the reason (audit `post.rejected`).
+A released file never changes: a different flow is a new `.v2.json` file and a new `Social:Approval:Definition`.
+
+**The approvers' scope.** The module names the story's unit as `unit:{id}` with the id in the 32-digit form **without dashes**
+(`UnitScopes.Of` in Organization.Contracts; platform: `ApproverRule` levels are `unit:{id}`, a grant on a unit covers its descendants). S3 wrote it **with dashes**,
+which would have matched no grant, so no approver would have been found; fixed here (`SocialPost.UnitScope`, with a test against `UnitScopes.Of`).
+The record's scopes are only that one unit: approvers granted on an ancestor unit are found by the platform (grants on `unit:{ancestor}` cover it).
+
+**Known limit of the shipped definition:** the *reject* step's `reason` is a fixed text (Arabic and English: "the approver rejected the post
+and sent it back as a draft"), not what the approver typed: wiring an Ask-user answer into a step's input needs an Elsa expression type that this
+repository cannot verify (Module.Elsa registers no JavaScript/C# expression syntax that I could find). Also unverified: the property name `in:reason`
+for that input (taken from `ProviderTypes.InputName`), and that the engine accepts this file at all, because it was never run in an Elsa host.
 
 **Limits.** A story without a unit (Content's `unitId`) has no scope to find approvers in: its draft stays an unsubmitted
 `Draft` that cannot be sent (the Posts page shows it) — give the story a unit, or turn approval off for that rule. A post
