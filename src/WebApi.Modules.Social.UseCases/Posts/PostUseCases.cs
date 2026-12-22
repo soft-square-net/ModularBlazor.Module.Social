@@ -24,7 +24,9 @@ public sealed class PreviewTeaserHandler(IPublishedStorySource stories, SocialNe
         var text = TeaserText.FromTitle(story.Title);
         var limits = SocialNetworkKeys.All.Select(networks.Get).OfType<ISocialNetwork>()
             .Select(n => new NetworkLimit(n.Key, n.Limit(story.ImageUrl is not null), n.Measure(text, StoryLinks.Tagged(link, n.Key, options.Value)), n.Measure("", StoryLinks.Tagged(link, n.Key, options.Value)), n.Key == SocialNetworkKeys.X ? options.Value.X.CostPerPostUsd : null)).ToList();
-        return new TeaserDto(story.PublicId, story.Culture, story.Languages, story.Title, text, link, story.ImageUrl, story.Revision, limits);
+        // Content lists the translations only; the picker also needs the story's own language, to switch back to it.
+        var languages = story.Languages.Prepend(story.OriginalLanguage).Where(l => l.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new TeaserDto(story.PublicId, story.Culture, languages, story.Title, text, link, story.ImageUrl, story.Revision, limits);
     }
 }
 
