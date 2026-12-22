@@ -2045,7 +2045,8 @@
           "termsUrl",
           "dataDeletionUrl",
           "metaDeletionCallbackUrl",
-          "metaDeauthorizeCallbackUrl"
+          "metaDeauthorizeCallbackUrl",
+          "tikTokWebhookUrl"
         ],
         "type": "object",
         "properties": {
@@ -2062,6 +2063,9 @@
             "type": "string"
           },
           "metaDeauthorizeCallbackUrl": {
+            "type": "string"
+          },
+          "tikTokWebhookUrl": {
             "type": "string"
           }
         }
