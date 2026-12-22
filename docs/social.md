@@ -139,6 +139,11 @@ the removal flow and what is unverified or not built.
 Meta's deauthorize callback (`POST /api/social/legal/meta/deauthorize`) disconnects the person's platform-app accounts in every tenant and forgets their tokens, keeping comments and numbers.
 The Settings page lists the five addresses to paste into the Meta app registration (`SettingsDto.LegalUrls`), once the details are complete.
 
+## Typed reject reason
+
+The approval question asks the approver for a `reason`; the engine passes it to `social.reject` as `input.reason`, and the post keeps it (trimmed, at most
+1,000 characters, the old fixed text when nothing usable). See the README, "The typed reason".
+
 ## Audit
 
 Every connect, disconnect, poster change, post, failure and take-down writes an `AuditEntry` (who, who acted, account,

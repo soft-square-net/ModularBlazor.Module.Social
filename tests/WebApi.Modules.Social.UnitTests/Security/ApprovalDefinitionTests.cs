@@ -1,4 +1,5 @@
 using System.Text.Json;
+using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using System.Text.RegularExpressions;
 using soft.square.net.WebApi.Modules.Social.UseCases;
 using soft.square.net.WebApi.Modules.Social.UseCases.Approval;
@@ -87,14 +88,37 @@ public class ApprovalDefinitionTests
     }
 
     [Fact]
-    public void The_rejection_carries_a_reason_that_fits_the_declared_input_schema()
+    public void The_rejection_takes_the_reason_the_approver_types_in_the_question()
     {
         var reject = ApprovalDeclaration.Build().Actions.Single(a => a.Key == ApprovalWorkflows.Reject);
-        Assert.NotNull(reject.InputSchema);
-        var min = reject.InputSchema!.Value.GetProperty("properties").GetProperty("reason").GetProperty("minLength").GetInt32();
-        var max = reject.InputSchema.Value.GetProperty("properties").GetProperty("reason").GetProperty("maxLength").GetInt32();
-        var reason = Literal(Step("reject"), "in:reason");
-        Assert.InRange(reason.Length, min, max);
+        var declared = reject.InputSchema!.Value;
+        Assert.Contains("reason", declared.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
+
+        // The question asks for the same field, with the same limits, and requires it, so the dialog does not allow an empty one.
+        var asked = JsonDocument.Parse(Literal(Step("ask"), "fieldsSchema")).RootElement;
+        Assert.Contains("reason", asked.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
+        var field = asked.GetProperty("properties").GetProperty("reason");
+        var declaredField = declared.GetProperty("properties").GetProperty("reason");
+        Assert.Equal("string", field.GetProperty("type").GetString());
+        Assert.Equal(declaredField.GetProperty("minLength").GetInt32(), field.GetProperty("minLength").GetInt32());
+        Assert.Equal(declaredField.GetProperty("maxLength").GetInt32(), field.GetProperty("maxLength").GetInt32());
+        Assert.Equal(SocialPost.ReasonLength, field.GetProperty("maxLength").GetInt32());
+        Assert.Matches(Arabic, field.GetProperty("x-titles").GetProperty("ar").GetString()!);
+        Assert.Equal(["reason"], asked.GetProperty("properties").EnumerateObject().Select(p => p.Name));
+
+        // The reject step writes nothing itself: the engine fills the input from the answer of the named question, by name.
+        var step = Step("reject");
+        Assert.Equal("", Literal(step, "in:reason"));
+        Assert.Equal("ask", Literal(step, "decisionStep"));
+        Assert.Equal("reject", Literal(step, "decisionChoice"));
+    }
+
+    [Fact]
+    public void The_approve_step_has_no_reason_and_the_question_text_mentions_it_in_both_languages()
+    {
+        Assert.False(Step("approve").TryGetProperty("in:reason", out _));
+        Assert.Contains("reason", Literal(Step("ask"), "message"));
+        Assert.Matches("السبب", Literal(Step("ask"), "messageAr"));
     }
 
     [Fact]

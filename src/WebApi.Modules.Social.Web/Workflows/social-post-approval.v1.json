@@ -58,14 +58,14 @@
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "A social media post waits for approval. Open the post in Social, read the text and the link, then answer. Approving lets it be sent; rejecting sends it back to its author as a draft."
+            "value": "A social media post waits for approval. Open the post in Social, read the text and the link, then answer. Approving lets it be sent; rejecting sends it back to its author as a draft, with the reason you type."
           }
         },
         "messageAr": {
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "ينتظر منشور على وسائل التواصل الاجتماعي الموافقة. افتح المنشور في صفحة التواصل الاجتماعي واقرأ النص والرابط ثم أجب. الموافقة تسمح بإرساله، والرفض يعيده إلى كاتبه مسودة."
+            "value": "ينتظر منشور على وسائل التواصل الاجتماعي الموافقة. افتح المنشور في صفحة التواصل الاجتماعي واقرأ النص والرابط ثم أجب. الموافقة تسمح بإرساله، والرفض يعيده إلى كاتبه مسودة مع السبب الذي تكتبه."
           }
         },
         "choices": {
@@ -80,6 +80,13 @@
           "expression": {
             "type": "Literal",
             "value": "{\"approve\":{\"en\":\"Approve\",\"ar\":\"موافقة\"},\"reject\":{\"en\":\"Reject\",\"ar\":\"رفض\",\"destructive\":true}}"
+          }
+        },
+        "fieldsSchema": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"type\":\"object\",\"properties\":{\"reason\":{\"type\":\"string\",\"title\":\"Reason\",\"x-titles\":{\"en\":\"Reason\",\"ar\":\"السبب\"},\"minLength\":3,\"maxLength\":1000,\"x-multiline\":true}},\"required\":[\"reason\"]}"
           }
         },
         "metadata": {
@@ -146,7 +153,7 @@
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "رفض الموافق المنشور وأعاده مسودة. The approver rejected the post and sent it back as a draft."
+            "value": ""
           }
         },
         "metadata": {
