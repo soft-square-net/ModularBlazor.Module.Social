@@ -16,4 +16,9 @@
     <ProjectReference Include="..\..\src\WebApi.Modules.Social.Web\WebApi.Modules.Social.Web.csproj" />
   </ItemGroup>
 
+  <!-- The client module's page logic that needs nothing of a browser, compiled in: the tests do not load the client module. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Module.Social\Model\LanguageList.cs" Link="Client\LanguageList.cs" />
+  </ItemGroup>
+
 </Project>
