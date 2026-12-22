@@ -122,4 +122,41 @@ public class SettingsTests : IDisposable
         await using var other = db.For("globex");
         Assert.Equal(0, await other.Settings.CountAsync());
     }
+
+    [Fact]
+    public async Task The_legal_page_addresses_appear_only_when_the_details_the_pages_need_are_all_there()
+    {
+        // No mailbox yet: the pages would answer 503, so no addresses.
+        Assert.Null((await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalUrls);
+
+        await _h.SetMailboxAsync();
+        var urls = (await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalUrls!;
+        Assert.Equal("https://news.example/api/social/legal/privacy", urls.PrivacyUrl);
+        Assert.Equal("https://news.example/api/social/legal/terms", urls.TermsUrl);
+        Assert.Equal("https://news.example/api/social/legal/data-deletion", urls.DataDeletionUrl);
+        Assert.Equal("https://news.example/api/social/legal/meta/data-deletion", urls.MetaDeletionCallbackUrl);
+    }
+
+    [Fact]
+    public async Task An_incomplete_organisation_or_a_missing_domain_shows_no_addresses()
+    {
+        await _h.SetMailboxAsync();
+        _h.Legal.Complete = false;
+        Assert.Null((await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalUrls);
+
+        _h.Legal.Complete = true;
+        _h.Legal.Domain = null;
+        Assert.Null((await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalUrls);
+    }
+
+    [Fact]
+    public async Task The_configured_base_address_is_what_the_settings_show_too()
+    {
+        _h.Settings.Legal.BaseUrl = "https://legal.example.org/";
+        await _h.SetMailboxAsync();
+        var urls = (await _h.GetSettings().Handle(new GetSettingsQuery(), default)).Value.LegalUrls!;
+        Assert.Equal("https://legal.example.org/api/social/legal/terms", urls.TermsUrl);
+        // and saving the mailbox returns the same answer
+        Assert.NotNull((await _h.UpdateSettings().Handle(new UpdateSettingsCommand("other@example.com"), default)).Value.LegalUrls);
+    }
 }

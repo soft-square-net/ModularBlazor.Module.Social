@@ -2039,6 +2039,29 @@
           }
         }
       },
+      "LegalUrlsDto": {
+        "required": [
+          "privacyUrl",
+          "termsUrl",
+          "dataDeletionUrl",
+          "metaDeletionCallbackUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "privacyUrl": {
+            "type": "string"
+          },
+          "termsUrl": {
+            "type": "string"
+          },
+          "dataDeletionUrl": {
+            "type": "string"
+          },
+          "metaDeletionCallbackUrl": {
+            "type": "string"
+          }
+        }
+      },
       "LinkedInCompleteDto": {
         "required": [
           "state",
@@ -2947,6 +2970,16 @@
           },
           "legalEntity": {
             "$ref": "#/components/schemas/LegalEntityDto"
+          },
+          "legalUrls": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LegalUrlsDto"
+              }
+            ]
           }
         }
       },

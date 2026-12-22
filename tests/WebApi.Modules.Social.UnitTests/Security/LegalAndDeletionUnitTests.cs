@@ -345,3 +345,47 @@ public class LegalPageRendererTests
         Assert.DoesNotContain("?lang=ar&amp;lang", ar);
     }
 }
+
+/// <summary>The addresses shown on the Settings page for the app registration.</summary>
+public class LegalUrlsTests
+{
+    [Fact]
+    public void They_are_absolute_https_addresses_on_the_primary_domain()
+    {
+        var urls = LegalUrls.Build(null, "News.Example")!;
+        Assert.Equal("https://news.example/api/social/legal/privacy", urls.PrivacyUrl);
+        Assert.Equal("https://news.example/api/social/legal/terms", urls.TermsUrl);
+        Assert.Equal("https://news.example/api/social/legal/data-deletion", urls.DataDeletionUrl);
+        Assert.Equal("https://news.example/api/social/legal/meta/data-deletion", urls.MetaDeletionCallbackUrl);
+    }
+
+    [Fact]
+    public void A_configured_base_address_wins_and_loses_its_trailing_slash()
+    {
+        var urls = LegalUrls.Build(" https://legal.example.org/ ", "news.example")!;
+        Assert.Equal("https://legal.example.org/api/social/legal/privacy", urls.PrivacyUrl);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    [InlineData(null, "localhost")]
+    [InlineData(null, "https://news.example")]
+    [InlineData(null, "news.example/path")]
+    [InlineData("http://insecure.example", "news.example")] // the networks need https
+    [InlineData("not a url", "news.example")]
+    [InlineData("https://a.example/?x=1", "news.example")]
+    public void Without_a_usable_base_there_is_no_address_at_all_not_a_broken_one(string? configured, string? domain) =>
+        Assert.Null(LegalUrls.Build(configured, domain));
+
+    [Fact]
+    public void The_addresses_are_the_ones_the_public_pages_link_to()
+    {
+        var page = new LegalPagesService(null!, null!, Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.Social.UseCases.SocialOptions()));
+        var facts = page.Facts("https://news.example");
+        var urls = LegalUrls.Build(null, "news.example")!;
+        Assert.Equal(facts.PrivacyUrl, urls.PrivacyUrl);
+        Assert.Equal(facts.TermsUrl, urls.TermsUrl);
+        Assert.Equal(facts.DeletionUrl, urls.DataDeletionUrl);
+    }
+}

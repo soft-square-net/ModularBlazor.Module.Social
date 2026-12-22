@@ -20,15 +20,18 @@ public sealed class PlatformApps(IReadRepository<PlatformSettings> settings)
 
 public sealed record GetSettingsQuery : IQuery<Result<SettingsDto>>;
 
-public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusReader legal, Legal.LegalSnapshots? legalCopy = null) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
+public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusReader legal, Legal.LegalSnapshots? legalCopy = null,
+    Microsoft.Extensions.Options.IOptions<SocialOptions>? options = null) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(GetSettingsQuery query, CancellationToken ct)
     {
         var stored = await apps.GetAsync(ct);
         var status = await legal.GetStatusAsync(ct);
         if (legalCopy is not null) await legalCopy.RefreshAsync(status, ct);
-        return new SettingsDto(stored?.ContactMailbox, stored?.UpdatedAt, stored?.UpdatedBy, MailboxRules.IsValid(stored?.ContactMailbox),
-            status.PrimaryDomain, LegalEntityDto.From(status));
+        var ready = MailboxRules.IsValid(stored?.ContactMailbox);
+        // The pages answer only when the organisation's details and the mailbox are there, so the addresses are shown only then.
+        var urls = ready && status.IsComplete ? Legal.LegalUrls.Build(options?.Value.Legal.BaseUrl, status.PrimaryDomain) : null;
+        return new SettingsDto(stored?.ContactMailbox, stored?.UpdatedAt, stored?.UpdatedBy, ready, status.PrimaryDomain, LegalEntityDto.From(status), urls);
     }
 }
 
@@ -36,7 +39,8 @@ public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusRead
 public sealed record UpdateSettingsCommand(string ContactMailbox) : ICommand<Result<SettingsDto>>;
 
 public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings, PlatformApps apps, ILegalEntityStatusReader legal, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock, Legal.LegalSnapshots? legalCopy = null) : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
+    IAccessScopes access, TimeProvider clock, Legal.LegalSnapshots? legalCopy = null,
+    Microsoft.Extensions.Options.IOptions<SocialOptions>? options = null) : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(UpdateSettingsCommand command, CancellationToken ct)
     {
@@ -47,7 +51,7 @@ public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings
         var now = clock.GetUtcNow();
         var stored = await settings.FirstOrDefaultAsync(new PlatformSettingsSpec(), ct);
         string? before = stored?.ContactMailbox;
-        var read = new GetSettingsHandler(apps, legal, legalCopy);
+        var read = new GetSettingsHandler(apps, legal, legalCopy, options);
         if (stored is null) await settings.AddAsync(stored = PlatformSettings.Create(mailbox, me, now), ct);
         else if (!string.Equals(stored.ContactMailbox, mailbox, StringComparison.Ordinal))
         {

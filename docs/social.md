@@ -136,6 +136,7 @@ The legal-entity data (including `PrimaryDomain`) stays in Organization.
 Public privacy, terms and data-deletion pages (Arabic default, English on request) and Meta's data-deletion callback are served anonymously under
 `/api/social/legal/...`; see the README section "Legal pages and data deletion (S8)" for the URLs, the snapshot of the organisation's public details,
 the removal flow and what is unverified or not built.
+The Settings page lists the four addresses to paste into the Meta app registration (`SettingsDto.LegalUrls`), once the details are complete.
 
 ## Audit
 

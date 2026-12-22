@@ -556,8 +556,8 @@ public sealed class Harness : IDisposable
     public DeleteRuleHandler DeleteRule() => new(Rules, AuditTrail);
     public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock, Purger, Credentials);
     public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
-    public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock, LegalCopy);
-    public GetSettingsHandler GetSettings() => new(Apps, Legal, LegalCopy);
+    public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock, LegalCopy, Options);
+    public GetSettingsHandler GetSettings() => new(Apps, Legal, LegalCopy, Options);
     public Task SetMailboxAsync(string mailbox = "press@example.com") => UpdateSettings().Handle(new UpdateSettingsCommand(mailbox), default).AsTask();
     public FacebookPages FacebookPages => new(OAuth, Connector, Secrets, States, Clock);
     public CompleteFacebookHandler CompleteFacebook() => new(OAuth, Secrets, States, FacebookPages, Access, Clock);
