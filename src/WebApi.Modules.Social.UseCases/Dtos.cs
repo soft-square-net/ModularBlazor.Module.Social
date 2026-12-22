@@ -58,8 +58,8 @@ public sealed record ReadinessDto(LegalEntityDto LegalEntity, bool CanConnect, b
     bool InstagramAvailable = false, bool InstagramAppReviewed = false,
     bool LinkedInAvailable = false, bool LinkedInCommunityManagementApproved = false, bool TikTokAvailable = false, bool TikTokAudited = false, bool OwnAppsAllowed = false);
 
-/// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only).</summary>
-public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity);
+/// <summary>The Settings page: the platform apps' contact mailbox (editable with social.settings.manage), and what Organization says (read-only). <c>LegalUrls</c> are the addresses of the public legal pages, null until the organisation's details, primary domain and the mailbox are all there.</summary>
+public sealed record SettingsDto(string? ContactMailbox, DateTimeOffset? UpdatedAt, string? UpdatedBy, bool PlatformAppsReady, string? PrimaryDomain, LegalEntityDto LegalEntity, Legal.LegalUrlsDto? LegalUrls = null);
 
 public sealed record FacebookStartDto(string AuthorizeUrl, string State);
 public sealed record FacebookPageDto(string Id, string Name);

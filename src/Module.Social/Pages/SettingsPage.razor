@@ -92,6 +92,38 @@
         </p>
       }
     </section>
+
+    <section class="mud-paper mud-elevation-1 social-card" id="social-legal-urls">
+      <h2 class="mud-typography mud-typography-h6">@L["Addresses for the app registration"]</h2>
+      <p class="mud-typography mud-typography-body2 social-muted">
+        @L["Paste these into the Meta (and Google, TikTok, LinkedIn) app settings. They are read-only and built from the organization's primary domain."]
+      </p>
+      @if (_settings.LegalUrls is { } urls)
+      {
+        <dl>
+          <dt>@L["Privacy policy URL"]</dt>
+          <dd class="social-link"><code>@urls.PrivacyUrl</code></dd>
+        </dl>
+        <dl>
+          <dt>@L["Terms of service URL"]</dt>
+          <dd class="social-link"><code>@urls.TermsUrl</code></dd>
+        </dl>
+        <dl>
+          <dt>@L["Data deletion instructions URL"]</dt>
+          <dd class="social-link"><code>@urls.DataDeletionUrl</code></dd>
+        </dl>
+        <dl>
+          <dt>@L["Meta data deletion callback URL (receives POST requests)"]</dt>
+          <dd class="social-link"><code>@urls.MetaDeletionCallbackUrl</code></dd>
+        </dl>
+      }
+      else
+      {
+        <p class="mud-typography mud-typography-body2 social-error">
+          @L["Not ready yet: the addresses appear once the organization's legal details and primary domain are complete and the contact mailbox is set."]
+        </p>
+      }
+    </section>
   }
 </div>
 
