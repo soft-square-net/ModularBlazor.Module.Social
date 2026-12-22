@@ -51,6 +51,11 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Accounts.AppStart>();
         services.AddScoped<UseCases.Stats.UsageBudget>();
         services.AddScoped<UseCases.Stats.CommentPurger>();
+        // The public legal pages and Meta's data-deletion callback (plain services: the signed request never passes through the mediator's logging).
+        services.AddScoped<UseCases.Legal.LegalSnapshots>();
+        services.AddScoped<UseCases.Legal.LegalPagesService>();
+        services.AddScoped<UseCases.Legal.DataDeletionService>();
+        services.AddScoped<UseCases.Legal.TenantErasure>();
 
         // Content's story events (the same types are the manifest's Subscriptions).
         foreach (var type in UseCases.Events.SocialEvents.Subscriptions)

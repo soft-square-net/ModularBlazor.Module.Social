@@ -34,6 +34,7 @@ public sealed class SocialOptions
     public UtmOptions Utm { get; set; } = new();
     public SchedulerOptions Scheduler { get; set; } = new();
     public LegalEntityOptions LegalEntity { get; set; } = new();
+    public LegalPagesOptions Legal { get; set; } = new();
 }
 
 public sealed class TelegramOptions
@@ -303,4 +304,19 @@ public sealed class LegalEntityOptions
     /// see the Connect buttons gated.
     /// </summary>
     public bool StubComplete { get; set; } = true;
+}
+
+/// <summary>The public legal pages (privacy, terms, data deletion) and the removal that Meta's data-deletion callback queues.</summary>
+public sealed class LegalPagesOptions
+{
+    /// <summary>
+    /// The origin the pages' addresses are built on (<c>https://news.example.com</c>, no path). Empty: <c>https://</c> and the organisation's
+    /// primary domain from Organization; if that is not known either, the address the request came to.
+    /// </summary>
+    public string BaseUrl { get; set; } = "";
+
+    /// <summary>Whether this replica carries out the queued removals.</summary>
+    public bool ProcessorEnabled { get; set; } = true;
+    public int ProcessorSeconds { get; set; } = 30;
+    public int ProcessorBatch { get; set; } = 20;
 }

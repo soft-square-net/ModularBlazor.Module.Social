@@ -20,12 +20,13 @@ public sealed class PlatformApps(IReadRepository<PlatformSettings> settings)
 
 public sealed record GetSettingsQuery : IQuery<Result<SettingsDto>>;
 
-public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusReader legal) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
+public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusReader legal, Legal.LegalSnapshots? legalCopy = null) : IQueryHandler<GetSettingsQuery, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(GetSettingsQuery query, CancellationToken ct)
     {
         var stored = await apps.GetAsync(ct);
         var status = await legal.GetStatusAsync(ct);
+        if (legalCopy is not null) await legalCopy.RefreshAsync(status, ct);
         return new SettingsDto(stored?.ContactMailbox, stored?.UpdatedAt, stored?.UpdatedBy, MailboxRules.IsValid(stored?.ContactMailbox),
             status.PrimaryDomain, LegalEntityDto.From(status));
     }
@@ -35,7 +36,7 @@ public sealed class GetSettingsHandler(PlatformApps apps, ILegalEntityStatusRead
 public sealed record UpdateSettingsCommand(string ContactMailbox) : ICommand<Result<SettingsDto>>;
 
 public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings, PlatformApps apps, ILegalEntityStatusReader legal, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock) : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
+    IAccessScopes access, TimeProvider clock, Legal.LegalSnapshots? legalCopy = null) : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
 {
     public async ValueTask<Result<SettingsDto>> Handle(UpdateSettingsCommand command, CancellationToken ct)
     {
@@ -46,7 +47,7 @@ public sealed class UpdateSettingsHandler(IRepository<PlatformSettings> settings
         var now = clock.GetUtcNow();
         var stored = await settings.FirstOrDefaultAsync(new PlatformSettingsSpec(), ct);
         string? before = stored?.ContactMailbox;
-        var read = new GetSettingsHandler(apps, legal);
+        var read = new GetSettingsHandler(apps, legal, legalCopy);
         if (stored is null) await settings.AddAsync(stored = PlatformSettings.Create(mailbox, me, now), ct);
         else if (!string.Equals(stored.ContactMailbox, mailbox, StringComparison.Ordinal))
         {

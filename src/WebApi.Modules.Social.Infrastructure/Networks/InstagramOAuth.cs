@@ -20,6 +20,8 @@ public sealed class InstagramOAuth(FacebookOAuth facebook, IHttpClientFactory cl
     public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) =>
         facebook.ExchangeCodeAsync(code, codeVerifier, options.Value.Instagram.RedirectUri, ct);
 
+    public Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct) => facebook.GetUserIdAsync(userToken, ct);
+
     public async Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct)
     {
         var o = options.Value.Facebook;

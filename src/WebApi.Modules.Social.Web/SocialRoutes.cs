@@ -6,6 +6,7 @@ using Workflow = soft.square.net.WebApi.Modules.Social.Web.Workflow;
 using Stats = soft.square.net.WebApi.Modules.Social.Web.Stats;
 using Videos = soft.square.net.WebApi.Modules.Social.Web.Videos;
 using Posts = soft.square.net.WebApi.Modules.Social.Web.Posts;
+using LegalPages = soft.square.net.WebApi.Modules.Social.Web.Legal;
 
 namespace soft.square.net.WebApi.Modules.Social.Web;
 
@@ -81,6 +82,14 @@ public sealed class SocialRoutes : ICarterModule
         Workflow.WorkflowRoutes.MapApprovers(workflow, "/{id:guid}/reject-approvers", "reject");
         Workflow.WorkflowRoutes.MapCommand(workflow, "/{id:guid}/approve", "approve");
         Workflow.WorkflowRoutes.MapCommand(workflow, "/{id:guid}/reject", "reject");
+
+        // Public and anonymous: the legal pages and Meta's data-deletion callback (not in the OpenAPI document).
+        var legal = app.MapGroup("/legal").WithTags("Legal");
+        LegalPages.GetPrivacyPage.Map(legal);
+        LegalPages.GetTermsPage.Map(legal);
+        LegalPages.GetDataDeletionPage.Map(legal);
+        LegalPages.GetDeletionStatusPage.Map(legal);
+        LegalPages.ReceiveMetaDeletion.Map(legal);
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SocialProblemsFilter>();
         Rules.ListRules.Map(rules);

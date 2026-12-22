@@ -23,6 +23,8 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<SocialAccoun
         account.Property(a => a.PosterIds).HasMaxLength(SocialAccount.PostersLength);
         account.Property(a => a.ConnectedBy).HasMaxLength(SocialAccount.UserIdLength);
         account.Property(a => a.LastError).HasMaxLength(SocialAccount.ErrorLength);
+        account.Property(a => a.PlatformUserId).HasMaxLength(SocialAccount.PlatformUserIdLength);
+        account.HasIndex(a => new { a.TenantId, a.Network, a.PlatformUserId }); // a network's deletion callback finds the person's accounts
         account.Property(a => a.Version).IsConcurrencyToken();
         account.Property<string?>("LeaseOwner").HasMaxLength(40);
         account.Property<long>("LeaseUntilTicks").HasDefaultValue(0L); // see AccountLeases
@@ -219,5 +221,39 @@ public sealed class AppliedCommandConfiguration : IEntityTypeConfiguration<Appli
         command.Property(c => c.ResponseJson).HasMaxLength(AppliedCommand.ResponseLength);
         // One command id is carried out once per tenant: a second concurrent save of the same id fails here.
         command.HasIndex(c => new { c.TenantId, c.CommandId }).IsUnique();
+    }
+}
+
+public sealed class DataDeletionRequestConfiguration : IEntityTypeConfiguration<DataDeletionRequest>
+{
+    public void Configure(EntityTypeBuilder<DataDeletionRequest> request)
+    {
+        request.ToTable("deletion_requests");
+        request.Property(r => r.Id).ValueGeneratedNever();
+        request.Property(r => r.Code).HasMaxLength(DataDeletionRequest.CodeLength);
+        request.Property(r => r.Network).HasMaxLength(DataDeletionRequest.NetworkLength);
+        request.Property(r => r.UserHash).HasMaxLength(64);
+        request.Property(r => r.PlatformUserId).HasMaxLength(SocialAccount.PlatformUserIdLength);
+        request.Property(r => r.Status).HasConversion<int>();
+        request.Property(r => r.LastError).HasMaxLength(DataDeletionRequest.ErrorLength);
+        request.Property(r => r.Version).IsConcurrencyToken();
+        request.Ignore(r => r.Due);
+        request.HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
+        request.HasIndex(r => new { r.TenantId, r.Network, r.UserHash });
+    }
+}
+
+public sealed class LegalSnapshotConfiguration : IEntityTypeConfiguration<soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot>
+{
+    public void Configure(EntityTypeBuilder<soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot> snapshot)
+    {
+        snapshot.ToTable("legal_snapshots");
+        snapshot.Property(s => s.Id).ValueGeneratedNever();
+        snapshot.Property(s => s.LegalNameAr).HasMaxLength(soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot.NameLength);
+        snapshot.Property(s => s.LegalNameEn).HasMaxLength(soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot.NameLength);
+        snapshot.Property(s => s.PrimaryDomain).HasMaxLength(soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot.DomainLength);
+        snapshot.Property(s => s.Missing).HasMaxLength(soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot.MissingLength);
+        snapshot.Ignore(s => s.MissingFields);
+        snapshot.HasIndex(s => s.TenantId).IsUnique(); // one row per tenant
     }
 }

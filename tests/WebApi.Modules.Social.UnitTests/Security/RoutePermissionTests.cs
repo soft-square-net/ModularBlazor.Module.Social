@@ -18,6 +18,12 @@ public class RoutePermissionTests
         catch (System.Reflection.ReflectionTypeLoadException e) { return e.Types.OfType<Type>(); }
     }
 
+    /// <summary>Routes marked <c>AllowAnonymous</c>, filled by <see cref="Routes"/>.</summary>
+    private static readonly HashSet<string> Anonymous = [];
+
+    /// <summary>The five public legal routes: Meta, Google, TikTok and LinkedIn reviewers and readers open them without signing in.</summary>
+    private static readonly string[] LegalRoutes = ["Social_PrivacyPage", "Social_TermsPage", "Social_DataDeletionPage", "Social_DataDeletionStatusPage", "Social_MetaDataDeletion"];
+
     private static Dictionary<string, string[]> Routes()
     {
         var builder = WebApplication.CreateBuilder();
@@ -28,6 +34,9 @@ public class RoutePermissionTests
         builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowApproversGuard>(_ => null!);
         builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Approval.PostWorkflowRecords>(_ => null!);
         builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Approval.ApprovalWorkflow>(_ => null!);
+        // The public legal routes take these as services.
+        builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalPagesService>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.DataDeletionService>(_ => null!);
         var app = builder.Build();
         var workflow = app.MapGroup("/workflow");
         soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapConfirmSubmitted(workflow);
@@ -46,6 +55,7 @@ public class RoutePermissionTests
                 var requirement = endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>()
                     .SelectMany(p => p.Requirements).OfType<PermissionRequirement>().SingleOrDefault();
                 map[name] = requirement is null ? [] : [.. requirement.AnyOf];
+                if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null) Anonymous.Add(name);
             }
         return map;
     }
@@ -54,8 +64,16 @@ public class RoutePermissionTests
     public void Every_route_requires_a_permission()
     {
         var routes = Routes();
-        Assert.Equal(52, routes.Count);
-        Assert.All(routes, r => Assert.NotEmpty(r.Value));
+        Assert.Equal(52 + LegalRoutes.Length, routes.Count);
+        Assert.All(routes.Where(r => !LegalRoutes.Contains(r.Key)), r => Assert.NotEmpty(r.Value));
+    }
+
+    [Fact]
+    public void Exactly_the_legal_routes_are_anonymous_and_none_of_them_names_a_permission()
+    {
+        var routes = Routes();
+        Assert.Equal(LegalRoutes.Order(), Anonymous.Order());
+        Assert.All(LegalRoutes, name => Assert.Empty(routes[name]));
     }
 
     [Theory]

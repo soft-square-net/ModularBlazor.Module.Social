@@ -138,6 +138,41 @@ value). It is kept as one row per tenant in the module's schema (`platform_setti
 tenant that owns the platform apps. The signer of the platform apps (the head of the owning organization's Development
 unit) is **not modelled yet**: it is to be read from Organization, and the reader shape above has no field for it.
 
+## Legal pages and data deletion (S8)
+
+Meta, Google, TikTok and LinkedIn want public privacy, terms and data-deletion pages before app review. They are served by this module,
+anonymously, in Arabic (right to left, the default) and English (`?lang=en`), under the module's prefix:
+
+| What | URL (on the organisation's Primary domain) |
+|---|---|
+| Privacy policy | `GET https://{domain}/api/social/legal/privacy` |
+| Terms of service | `GET https://{domain}/api/social/legal/terms` |
+| Data deletion instructions + status lookup form | `GET https://{domain}/api/social/legal/data-deletion` |
+| Status of a request | `GET https://{domain}/api/social/legal/data-deletion/status?code={32 hex}` |
+| Meta data-deletion callback | `POST https://{domain}/api/social/legal/meta/data-deletion` (form field `signed_request`) |
+
+- **Whose details.** The owning legal entity's names (ar/en) and Primary domain come from Organization; the contact mailbox is this module's own
+  Settings value. Organization's reader needs a signed-in caller, so an anonymous page cannot call it. A per-tenant public copy
+  (`legal_snapshots`: names, domain, missing list; nothing else) is refreshed whenever a signed-in user opens Accounts or Settings, saves
+  Settings, or connects an account. An unreadable Organization never overwrites a good copy. **Until someone has visited once, the pages say so.**
+- **Incomplete details.** Privacy and terms answer `503` with a "not ready" page that lists exactly what is missing (never blanks or invented text);
+  the deletion page is always served, with a notice. Page addresses use `Social:Legal:BaseUrl`, else `https://{PrimaryDomain}`, else the request's own origin.
+- **Meta callback.** The `signed_request` is checked (HMAC-SHA256 with `Social:Facebook:AppSecret`, constant-time; the platform secret lives in options,
+  not in the vault) before its payload is read. Valid: a `deletion_requests` row (code = 128 random bits as 32 hex digits; the person's id is kept only
+  until the work is done; audit and logs name no person), answer `{"url","confirmation_code"}`; the same person asking again gets the same code.
+  Invalid: `400`; no app secret: `503`; not a small form post: `415`/`413`. The signed request and the secret are never logged.
+- **The removal.** A background service (`Social:Legal:ProcessorEnabled/ProcessorSeconds/ProcessorBatch`) goes through every active tenant, finds the
+  platform-app Facebook and Instagram accounts connected by that Meta person (`social_accounts.PlatformUserId`, stored at connect), deletes the
+  stored token from the vault, deletes the comments and numbers read for those accounts' posts, disconnects the account and forgets the person id.
+  A failure keeps the request open for the next pass (the status page says "will be tried again"). Posts the newsroom itself made stay.
+- **Not covered.** Accounts connected before this change have no stored person id and cannot be matched (reconnect them); accounts of the tenant's own
+  app are not touched by the platform app's callback; Meta's separate *deauthorize* callback is not built; X, LinkedIn, TikTok, YouTube/Google and
+  Telegram have no automatic deletion path here: disconnect in Accounts, remove the app's access on the network, or write to the contact mailbox.
+- **Unverified.** No real Meta `signed_request` was ever tested (only ones built in tests); the pages were never opened in a browser; the wording is a
+  draft that needs the organisation's lawyer's review; whether the platform resolves the tenant for an anonymous request on the Primary domain is not
+  verified (the pages need a tenant); `TenantsErasure` and the processor were never run against a real tenant directory; migrations are generated for
+  all four providers but not run on real databases.
+
 ## Rules, drafts and the scheduler (S2)
 
 **Listening.** The module subscribes to `content.post-published.v1`, `content.post-updated.v1` and

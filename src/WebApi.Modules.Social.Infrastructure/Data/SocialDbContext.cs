@@ -37,6 +37,8 @@ public sealed class SocialDbContext(DbContextOptions<SocialDbContext> options, I
     public DbSet<SocialRule> Rules => Set<SocialRule>();
     public DbSet<TenantApp> TenantApps => Set<TenantApp>();
     public DbSet<PlatformSettings> Settings => Set<PlatformSettings>();
+    public DbSet<DataDeletionRequest> DeletionRequests => Set<DataDeletionRequest>();
+    public DbSet<Core.Legal.LegalSnapshot> LegalSnapshots => Set<Core.Legal.LegalSnapshot>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {

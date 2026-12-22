@@ -4,6 +4,8 @@ namespace soft.square.net.WebApi.Modules.Social.Core.Audit;
 public static class AuditActions
 {
     public const string AccountConnected = "account.connected";
+    public const string DeletionReceived = "deletion.received";
+    public const string DeletionCompleted = "deletion.completed";
     public const string AccountDisconnected = "account.disconnected";
     public const string AccountPostersChanged = "account.posters-changed";
     public const string AccountTokenRotated = "account.token-rotated";
