@@ -47,7 +47,7 @@ public sealed partial class ContentStorySource(SocialGateway gateway, IOptions<S
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private sealed record Wire(string? PublicId, string? Title, DateTimeOffset PublishedAt, string? Permalink, string? CanonicalPath,
-        IReadOnlyList<string>? Languages, string? Language);
+        IReadOnlyList<string>? Languages, string? Language, string? OriginalLanguage);
 
     public async Task<PublishedStory?> GetAsync(string publicId, string? culture, CancellationToken ct)
     {
@@ -69,7 +69,7 @@ public sealed partial class ContentStorySource(SocialGateway gateway, IOptions<S
             var language = string.IsNullOrWhiteSpace(wire.Language) ? culture ?? "" : wire.Language;
             var image = await LeadImageAsync(publicId, culture, ct);
             return new PublishedStory(wire.PublicId ?? publicId, title, wire.PublishedAt.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                language, wire.Languages ?? [], sitePath, image);
+                language, wire.Languages ?? [], sitePath, image, wire.OriginalLanguage ?? "");
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {

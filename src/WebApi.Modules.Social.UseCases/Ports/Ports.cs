@@ -5,8 +5,9 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 
 /// <summary>A published story, as readers get it (Content's public read; nothing of a draft).</summary>
 /// <param name="Revision">When the live version was published (unix seconds): changes with every new live version, so the idempotency key is per version.</param>
+/// <param name="Languages">The languages it is translated into; its own (<see cref="OriginalLanguage"/>) is not among them.</param>
 /// <param name="Path">The story's site path in <see cref="Culture"/> (canonical, else the permalink).</param>
-public sealed record PublishedStory(string PublicId, string Title, string Revision, string Culture, IReadOnlyList<string> Languages, string Path, string? ImageUrl);
+public sealed record PublishedStory(string PublicId, string Title, string Revision, string Culture, IReadOnlyList<string> Languages, string Path, string? ImageUrl, string OriginalLanguage = "");
 
 /// <summary>Reads a story through Content's public API (<c>GET /api/content/public/{publicId}?culture=</c>).</summary>
 public interface IPublishedStorySource

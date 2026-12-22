@@ -54,6 +54,28 @@ public class RulesAndSchedulerTests : IDisposable
         Assert.Contains(await _h.Context.Audit.ToListAsync(), a => a.Action == "post.drafted");
     }
 
+    [Theory]
+    [InlineData("ar")] // the rule lists the story's own language
+    [InlineData("")]   // the rule takes any language
+    public async Task An_untranslated_story_makes_a_draft_in_its_own_language(string ruleLanguage)
+    {
+        await RuleAsync(cultures: ruleLanguage.Length == 0 ? [] : [ruleLanguage]);
+        _h.Stories.Story = _h.Stories.Story! with { Languages = [] };
+
+        Assert.Equal(1, await _h.StoryEvents.PublishedAsync(Event(languages: []), default));
+
+        Assert.Equal("ar", Assert.Single(await PostsAsync()).Culture);
+        Assert.Equal("ar", _h.Stories.Asked[^1]);
+    }
+
+    [Fact]
+    public async Task An_untranslated_story_in_a_language_the_rule_does_not_list_makes_no_draft()
+    {
+        await RuleAsync(cultures: ["en"]);
+
+        Assert.Equal(0, await _h.StoryEvents.PublishedAsync(Event(languages: []), default));
+    }
+
     [Fact]
     public async Task A_repeated_event_and_a_second_rule_for_the_same_account_make_one_draft()
     {

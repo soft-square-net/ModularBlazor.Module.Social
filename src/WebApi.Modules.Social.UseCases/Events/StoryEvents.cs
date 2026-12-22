@@ -41,10 +41,16 @@ public sealed class StoryEventsService(IRepository<SocialRule> rules, IRepositor
     {
         if (data.PublicId is not { Length: > 0 } storyId) return 0;
         var facts = new StoryFacts(storyId, data.Languages ?? [], data.Categories ?? [], data.UnitPath, data.PostKind);
+        var matching = (await rules.ListAsync(new RulesListSpec(enabledOnly: true), ct)).Where(r => r.Matches(facts)).ToList();
+        if (matching.Count == 0) return 0;
+        // The event lists the translations only, so the story's own language is read from Content and put first.
+        if (await stories.GetAsync(storyId, null, ct) is not { } own) return 0; // not live (any more): nothing to post
+        facts = facts with { Languages = [own.OriginalLanguage, .. facts.Languages] };
+
         var made = 0;
-        foreach (var rule in await rules.ListAsync(new RulesListSpec(enabledOnly: true), ct))
+        foreach (var rule in matching)
         {
-            if (!rule.Matches(facts) || rule.PickCulture(facts.Languages) is not { } culture) continue;
+            if (rule.PickCulture(facts.Languages) is not { } culture) continue;
             var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(rule.AccountId), ct);
             if (account is null || !account.CanPublish || SocialNetworkKeys.IsVideo(account.Network) || networks.Get(account.Network) is null)
             {
