@@ -89,7 +89,9 @@ public sealed class FacebookPages(IFacebookOAuth oauth, AccountConnector connect
         if (pageId is not null && chosen is null) return Result<FacebookCompleteDto>.Invalid(new ValidationError("That Page is not among the user's Pages."));
         if (chosen is null) return new FacebookCompleteDto(state.State, null, [.. all.Select(p => new FacebookPageDto(p.Id, p.Name))]);
 
-        var connected = await connector.ConnectAsync(SocialNetworkKeys.Facebook, chosen.AccessToken, chosen.Id, ct);
+        // Meta's deletion callback names the person, not the Page: keep who signed in (best effort: without it the account just cannot be found by the callback).
+        var person = await oauth.GetUserIdAsync(userToken, ct);
+        var connected = await connector.ConnectAsync(SocialNetworkKeys.Facebook, chosen.AccessToken, chosen.Id, ct, platformUserId: person.Ok ? person.Value : null);
         if (!connected.IsSuccess) return connected.As<FacebookCompleteDto>();
 
         state.Consume(clock.GetUtcNow());

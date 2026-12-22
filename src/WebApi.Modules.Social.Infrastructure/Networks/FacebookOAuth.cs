@@ -77,6 +77,27 @@ public sealed class FacebookOAuth(IHttpClientFactory clients, IOptions<SocialOpt
         return NetworkOutcome<IReadOnlyList<FacebookPage>>.Success(pages);
     }
 
+    /// <summary>The person's id in this app: <c>GET /me?fields=id</c> with their token in the header.</summary>
+    public async Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct)
+    {
+        var o = options.Value.Facebook;
+        NetworkReply reply;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{o.GraphBaseUrl.TrimEnd('/')}/{o.ApiVersion.Trim('/')}/me?fields=id");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", userToken);
+            reply = await NetworkHttp.SendAsync(clients.CreateClient(FacebookNetwork.ClientName), request, ct);
+        }
+        catch (NetworkDown)
+        {
+            return NetworkOutcome<string>.Fail(NetworkErrorKind.Unavailable, "Facebook could not be reached. Try again later.");
+        }
+        if (!reply.IsSuccess || reply.Json is null) return GraphErrors.Fail<string>(reply, userToken, o.AppSecret, log);
+        return NetworkHttp.String(reply.Json.RootElement, "id") is { } id
+            ? NetworkOutcome<string>.Success(id)
+            : NetworkOutcome<string>.Fail(NetworkErrorKind.Rejected, "Facebook did not return the user's id.");
+    }
+
     private async Task<NetworkOutcome<JsonDocument>> PostAsync(string path, Dictionary<string, string> form, CancellationToken ct, params string[] secrets)
     {
         var o = options.Value.Facebook;

@@ -53,6 +53,8 @@ public interface IFacebookOAuth
     Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
     /// <summary>The Pages the user manages, with their own tokens (kept on the server).</summary>
     Task<NetworkOutcome<IReadOnlyList<FacebookPage>>> ListPagesAsync(string userToken, CancellationToken ct);
+    /// <summary>The signed-in person's id in the platform's Meta app (app-scoped), the one Meta's data-deletion callback names.</summary>
+    Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct);
 }
 
 public sealed record FacebookPage(string Id, string Name, string AccessToken);
@@ -173,6 +175,8 @@ public interface IInstagramOAuth
     Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct);
     /// <summary>The Instagram professional accounts linked to the Pages the user manages.</summary>
     Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct);
+    /// <summary>The signed-in person's id in the platform's Meta app (the same app as Facebook's), the one Meta's data-deletion callback names.</summary>
+    Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct);
 }
 
 /// <summary>Instagram's content publishing and reading over the Graph API, behind one port. The token is the linked Page's.</summary>

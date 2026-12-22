@@ -5,8 +5,15 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+    <!-- The public legal endpoints are driven over HTTP in memory (no network). Carter: the module's route table (SocialRoutes). -->
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" />
+    <PackageReference Include="Carter" Version="10.0.0" />
     <!-- The host-shared data layer (EF Core, the platform repositories), which the module compiles against only. -->
     <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>

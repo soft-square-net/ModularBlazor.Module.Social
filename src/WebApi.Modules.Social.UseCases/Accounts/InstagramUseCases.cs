@@ -93,7 +93,8 @@ public sealed class InstagramAccounts(IInstagramOAuth oauth, AccountConnector co
         if (chosen is null) return new InstagramCompleteDto(state.State, null, [.. all.Select(a => new InstagramAccountDto(a.Id, a.Username, a.PageName))]);
 
         // The stored credential is the linked Page's token; the target is the Instagram account's id.
-        var connected = await connector.ConnectAsync(SocialNetworkKeys.Instagram, chosen.PageAccessToken, chosen.Id, ct);
+        var person = await oauth.GetUserIdAsync(userToken, ct); // see FacebookPages: the person Meta's deletion callback names
+        var connected = await connector.ConnectAsync(SocialNetworkKeys.Instagram, chosen.PageAccessToken, chosen.Id, ct, platformUserId: person.Ok ? person.Value : null);
         if (!connected.IsSuccess) return connected.As<InstagramCompleteDto>();
 
         state.Consume(clock.GetUtcNow());

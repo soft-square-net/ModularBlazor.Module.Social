@@ -10,12 +10,13 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 /// audits it. Connecting the same account again replaces its token. Shared by the Telegram and Facebook use cases.
 /// </summary>
 public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secrets, IRepository<SocialAccount> accounts, AuditTrail audit,
-    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal, CredentialRotation? rotation = null, AppSelection? selection = null)
+    IAccessScopes access, TimeProvider clock, ILegalEntityStatusReader legal, CredentialRotation? rotation = null, AppSelection? selection = null, Legal.LegalSnapshots? legalCopy = null)
 {
     /// <summary>The Connect gate: the legal-entity data the reviews need is complete.</summary>
     public async Task<Result> CheckReadyAsync(bool platformApps, CancellationToken ct)
     {
         var status = await legal.GetStatusAsync(ct);
+        if (legalCopy is not null) await legalCopy.RefreshAsync(status, ct); // the anonymous legal pages are drawn from this copy
         // A platform app (Facebook) also needs the signer of its developer terms; a Telegram channel does not.
         var missing = platformApps ? status.MissingForPlatformApps : status.MissingFields;
         return missing.Count == 0
@@ -23,7 +24,7 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
             : Result.Conflict($"The organisation's legal data is not complete (missing: {string.Join(", ", missing)}). Fill it in before connecting an account.");
     }
 
-    public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct, bool ownApp = false)
+    public async Task<Result<AccountDto>> ConnectAsync(string network, string credential, string target, CancellationToken ct, bool ownApp = false, string? platformUserId = null)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<AccountDto>.Unauthorized("Sign in first.");
         // A platform app needs the signer; a tenant's own app does not (the tenant answers for it).
@@ -47,13 +48,13 @@ public sealed class AccountConnector(SocialNetworks networks, SocialSecrets secr
         {
             var id = Guid.NewGuid();
             var reference = await secrets.StoreTokenAsync(id, credential, ct);
-            account = SocialAccount.Connect(id, network, found.ExternalId, found.DisplayName, reference, me, now, ownApp);
+            account = SocialAccount.Connect(id, network, found.ExternalId, found.DisplayName, reference, me, now, ownApp, ownApp ? null : platformUserId);
             await accounts.AddAsync(account, ct);
         }
         else
         {
             var reference = await secrets.StoreTokenAsync(existing.Id, credential, ct);
-            var old = existing.Reconnect(found.DisplayName, reference, me, now, ownApp);
+            var old = existing.Reconnect(found.DisplayName, reference, me, now, ownApp, ownApp ? null : platformUserId);
             await accounts.UpdateAsync(existing, ct);
             if (old is not null && old != reference) await secrets.ForgetTokenAsync(existing.Id, old, ct);
             account = existing;

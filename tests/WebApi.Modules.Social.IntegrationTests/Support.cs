@@ -90,8 +90,14 @@ public sealed class FakeLegal : ILegalEntityStatusReader
 {
     public bool Complete { get; set; } = true;
     public bool HasSigner { get; set; } = true;
-    public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) =>
-        Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"], PrimaryDomain: "news.example",
+    public string? NameAr { get; set; } = "شركة الأخبار المحدودة";
+    public string? NameEn { get; set; } = "News Company Ltd";
+    public string? Domain { get; set; } = "news.example";
+    /// <summary>Plays an Organization that cannot be read (the real reader's marker).</summary>
+    public bool Unreadable { get; set; }
+    public Task<LegalEntityStatus> GetStatusAsync(CancellationToken ct) => Unreadable
+        ? Task.FromResult(new LegalEntityStatus(false, ["Organization"], PlatformAppsMissing: ["Organization"]))
+        : Task.FromResult(new LegalEntityStatus(Complete, Complete ? [] : ["legalName", "taxId"], LegalNameAr: NameAr, LegalNameEn: NameEn, PrimaryDomain: Domain,
             Signer: HasSigner ? new SignerInfo("D. Head", "Head of Development", "رئيس التطوير", "Development", "التطوير", "category") : null,
             PlatformAppsMissing: Complete && HasSigner ? [] : [.. (Complete ? [] : new[] { "LegalName", "TaxId" }), .. (HasSigner ? [] : new[] { "Signer" })]));
 }
@@ -109,6 +115,10 @@ public sealed class FakeFacebookOAuth : IFacebookOAuth
     }
     public Task<NetworkOutcome<IReadOnlyList<FacebookPage>>> ListPagesAsync(string userToken, CancellationToken ct) =>
         Task.FromResult(NetworkOutcome<IReadOnlyList<FacebookPage>>.Success(Pages));
+    /// <summary>The person's id in the platform's Meta app; null plays a Meta that does not answer.</summary>
+    public string? UserId { get; set; } = "100000000000001";
+    public Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct) =>
+        Task.FromResult(UserId is { } id ? NetworkOutcome<string>.Success(id) : NetworkOutcome<string>.Fail(NetworkErrorKind.Unavailable, "Facebook could not be reached."));
 }
 
 /// <summary>
@@ -321,6 +331,9 @@ public sealed class FakeInstagramOAuth : IInstagramOAuth
     public Task<NetworkOutcome<string>> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct) => Task.FromResult(NetworkOutcome<string>.Success("USER-TOKEN-1"));
     public Task<NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>> ListAccountsAsync(string userToken, CancellationToken ct) =>
         Task.FromResult(NetworkOutcome<IReadOnlyList<InstagramAccountInfo>>.Success(Accounts));
+    public string? UserId { get; set; } = "100000000000001";
+    public Task<NetworkOutcome<string>> GetUserIdAsync(string userToken, CancellationToken ct) =>
+        Task.FromResult(UserId is { } id ? NetworkOutcome<string>.Success(id) : NetworkOutcome<string>.Fail(NetworkErrorKind.Unavailable, "Meta could not be reached."));
 }
 
 /// <summary>LinkedIn's sign-in and posting as the ports promise them: records which app each call used, and can fail.</summary>
@@ -479,6 +492,15 @@ public sealed class Harness : IDisposable
     public SocialNetworks Networks { get; }
     public AuditTrail AuditTrail { get; }
     public AccountConnector Connector { get; }
+    // The public legal pages and Meta's data-deletion callback.
+    public EfRepository<SocialDbContext, soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot> LegalRepo => new(Context);
+    public EfRepository<SocialDbContext, DataDeletionRequest> DeletionRepo => new(Context);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalSnapshots LegalCopy => new(LegalRepo, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalPagesService Pages => new(LegalRepo, Apps, Options);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.DataDeletionService Deletions => new(DeletionRepo, Options, Pages, AuditTrail, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantErasure Erasure => new(Accounts, Posts, Comments, Metrics, Secrets, AuditTrail, Clock);
+    /// <summary>What a signed-in visit to the Accounts or Settings page does: copy Organization's public details for the anonymous pages.</summary>
+    public async Task RefreshLegalCopyAsync() => await LegalCopy.RefreshAsync(await Legal.GetStatusAsync(default), default);
     private IOptions<SocialOptions> Options => Microsoft.Extensions.Options.Options.Create(Settings);
 
     public Harness(string user = "user-1")
@@ -534,8 +556,8 @@ public sealed class Harness : IDisposable
     public DeleteRuleHandler DeleteRule() => new(Rules, AuditTrail);
     public DeletePostHandler DeletePost() => new(Posts, Accounts, Networks, Secrets, AuditTrail, Access, Clock, Purger, Credentials);
     public StartFacebookHandler StartFacebook() => new(OAuth, Secrets, States, Connector, Apps, Options, Access, Clock);
-    public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock);
-    public GetSettingsHandler GetSettings() => new(Apps, Legal);
+    public UpdateSettingsHandler UpdateSettings() => new(SettingsRepo, Apps, Legal, AuditTrail, Access, Clock, LegalCopy);
+    public GetSettingsHandler GetSettings() => new(Apps, Legal, LegalCopy);
     public Task SetMailboxAsync(string mailbox = "press@example.com") => UpdateSettings().Handle(new UpdateSettingsCommand(mailbox), default).AsTask();
     public FacebookPages FacebookPages => new(OAuth, Connector, Secrets, States, Clock);
     public CompleteFacebookHandler CompleteFacebook() => new(OAuth, Secrets, States, FacebookPages, Access, Clock);
@@ -548,7 +570,7 @@ public sealed class Harness : IDisposable
     public StartYouTubeHandler StartYouTube() => new(YouTubeOAuth, Secrets, States, AppStarter, Options, Access, Clock);
     public CompleteYouTubeHandler CompleteYouTube() => new(YouTubeOAuth, Secrets, States, Connector, Selection, Access, Clock);
     public AccountCredentials Credentials => new(Rotation, Secrets, Accounts, AuditTrail, Leases, Options, Selection);
-    public GetReadinessHandler Readiness() => new(Legal, Options, Networks, Apps, Budget);
+    public GetReadinessHandler Readiness() => new(Legal, Options, Networks, Apps, Budget, LegalCopy);
     public StartXHandler StartX() => new(XOAuth, Secrets, States, AppStarter, Options, Access, Clock);
     public CompleteXHandler CompleteX() => new(XOAuth, Secrets, States, Connector, Selection, Access, Clock);
     public AppStart AppStarter => new(Connector, Apps, TenantApps, Options, Selection);

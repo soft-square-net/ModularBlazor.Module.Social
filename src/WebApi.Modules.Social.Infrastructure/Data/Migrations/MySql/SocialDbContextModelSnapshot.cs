@@ -83,6 +83,73 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                     b.ToTable("social_integration_outbox", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.DataDeletionRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("AccountsRemoved")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("CommentsDeleted")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PlatformUserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("UserHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Network", "UserHash");
+
+                    b.ToTable("social_deletion_requests", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.OAuthState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -188,6 +255,10 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                     b.Property<bool>("OwnApp")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("PlatformUserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("PosterIds")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -215,6 +286,8 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
 
                     b.HasIndex("TenantId", "Network", "ExternalId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "Network", "PlatformUserId");
 
                     b.ToTable("social_accounts", (string)null);
                 });
@@ -350,6 +423,44 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                     b.HasIndex("TenantId", "At");
 
                     b.ToTable("social_audit", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Legal.LegalSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("LegalNameAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("LegalNameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Missing")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("PrimaryDomain")
+                        .HasMaxLength(253)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<DateTime>("RefreshedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("social_legal_snapshots", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.PlatformSettings", b =>

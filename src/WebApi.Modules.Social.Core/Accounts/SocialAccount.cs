@@ -27,6 +27,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     public const int PostersLength = 4000;
     public const int UserIdLength = 128;
     public const int ErrorLength = 500;
+    public const int PlatformUserIdLength = 200;
 
     private SocialAccount() { } // EF Core
 
@@ -46,6 +47,12 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     public string? LastError { get; private set; }
     /// <summary>The account was connected through the tenant's own app (<see cref="TenantApp"/>), not the platform's: its token only works with that app.</summary>
     public bool OwnApp { get; private set; }
+    /// <summary>
+    /// The network's id of the <em>person who signed in</em> to connect it, as the platform's app sees it (Meta's app-scoped user id), so that
+    /// the network's data-deletion callback, which names that person, finds this account. Null for accounts connected before it was kept, through the
+    /// tenant's own app, or on a network without such a callback. Cleared when the person's data is deleted.
+    /// </summary>
+    public string? PlatformUserId { get; private set; }
     public int Version { get; private set; }
 
     public bool HasSecret => !string.IsNullOrEmpty(SecretRef);
@@ -53,7 +60,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     public IReadOnlyList<string> Posters => PosterIds.Length == 0 ? [] : PosterIds.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>A new account. <paramref name="id"/> is chosen first, because the secret's scope names it.</summary>
-    public static SocialAccount Connect(Guid id, string network, string externalId, string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false)
+    public static SocialAccount Connect(Guid id, string network, string externalId, string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false, string? platformUserId = null)
     {
         if (!SocialNetworkKeys.IsKnown(network)) throw new DomainException($"Unknown network '{network}'.");
         if (string.IsNullOrWhiteSpace(externalId) || externalId.Length > ExternalIdLength) throw new DomainException("An account needs its id on the network.");
@@ -62,7 +69,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         return new SocialAccount
         {
             Id = id, Network = network, ExternalId = externalId.Trim(), DisplayName = Clip(displayName, externalId),
-            SecretRef = secretRef, Status = AccountStatus.Connected, ConnectedBy = by, ConnectedAt = now, OwnApp = ownApp
+            SecretRef = secretRef, Status = AccountStatus.Connected, ConnectedBy = by, ConnectedAt = now, OwnApp = ownApp, PlatformUserId = Person(platformUserId)
         };
     }
 
@@ -77,7 +84,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
     }
 
     /// <summary>Connects the same account again (a new token): back to Connected. Returns the replaced reference, to forget.</summary>
-    public string? Reconnect(string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false)
+    public string? Reconnect(string displayName, string secretRef, string by, DateTimeOffset now, bool ownApp = false, string? platformUserId = null)
     {
         if (string.IsNullOrWhiteSpace(secretRef)) throw new DomainException("An account needs its stored token.");
         var old = SecretRef;
@@ -87,6 +94,7 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         ConnectedBy = by;
         ConnectedAt = now;
         OwnApp = ownApp;
+        if (Person(platformUserId) is { } person) PlatformUserId = person; // a sign-in that could not name the person keeps the one known
         DisconnectedAt = null;
         LastError = null;
         Version++;
@@ -103,6 +111,22 @@ public sealed class SocialAccount : AggregateRoot<Guid>, ITenantOwned
         Version++;
         return old;
     }
+
+    /// <summary>
+    /// The person asked the network to delete what this platform holds about them: disconnects the account (returns the secret reference, to forget)
+    /// and forgets who the person was. The row stays for the history of its posts, which are the tenant's.
+    /// </summary>
+    public string? EraseForDeletion(DateTimeOffset now)
+    {
+        var reference = Status == AccountStatus.Disconnected ? null : Disconnect(now);
+        PlatformUserId = null;
+        LastError = null;
+        Version++;
+        return reference;
+    }
+
+    private static string? Person(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().Length <= PlatformUserIdLength ? value.Trim() : throw new DomainException("The network's user id is too long.");
 
     public void MarkNeedsReconnect(string error)
     {

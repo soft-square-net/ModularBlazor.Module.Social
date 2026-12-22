@@ -131,6 +131,12 @@ reference and the signer (Facebook needs it, via `MissingForPlatformApps`; Teleg
 `social.settings.read`, changed with `social.settings.manage`). Without it `POST /accounts/facebook/start` answers Conflict.
 The legal-entity data (including `PrimaryDomain`) stays in Organization.
 
+## Legal pages and data deletion
+
+Public privacy, terms and data-deletion pages (Arabic default, English on request) and Meta's data-deletion callback are served anonymously under
+`/api/social/legal/...`; see the README section "Legal pages and data deletion (S8)" for the URLs, the snapshot of the organisation's public details,
+the removal flow and what is unverified or not built.
+
 ## Audit
 
 Every connect, disconnect, poster change, post, failure and take-down writes an `AuditEntry` (who, who acted, account,
