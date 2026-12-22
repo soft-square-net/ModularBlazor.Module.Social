@@ -6,6 +6,9 @@ public static class AuditActions
     public const string AccountConnected = "account.connected";
     public const string DeletionReceived = "deletion.received";
     public const string DeletionCompleted = "deletion.completed";
+    public const string TokenRevoked = "token.revoked";
+    public const string TokenRevokeQueued = "token.revoke-queued";
+    public const string TokenRevokeAbandoned = "token.revoke-abandoned";
     public const string AccountDisconnected = "account.disconnected";
     public const string AccountPostersChanged = "account.posters-changed";
     public const string AccountTokenRotated = "account.token-rotated";

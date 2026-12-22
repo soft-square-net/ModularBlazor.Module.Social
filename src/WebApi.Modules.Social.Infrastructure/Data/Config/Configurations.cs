@@ -257,3 +257,17 @@ public sealed class LegalSnapshotConfiguration : IEntityTypeConfiguration<soft.s
         snapshot.HasIndex(s => s.TenantId).IsUnique(); // one row per tenant
     }
 }
+
+public sealed class PendingRevocationConfiguration : IEntityTypeConfiguration<PendingRevocation>
+{
+    public void Configure(EntityTypeBuilder<PendingRevocation> revocation)
+    {
+        revocation.ToTable("pending_revocations");
+        revocation.Property(r => r.Id).ValueGeneratedNever();
+        revocation.Property(r => r.Network).HasMaxLength(PendingRevocation.NetworkLength);
+        revocation.Property(r => r.SecretRef).HasMaxLength(500);
+        revocation.Property(r => r.LastError).HasMaxLength(PendingRevocation.ErrorLength);
+        revocation.Property(r => r.Version).IsConcurrencyToken();
+        revocation.HasIndex(r => new { r.TenantId, r.NextAttemptAt });
+    }
+}

@@ -49,6 +49,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ITikTokOAuth, TikTokOAuth>();
         services.AddScoped<ITikTokClient, TikTokClient>();
         services.AddScoped<IAccountLeases, Data.AccountLeases>();
+        services.AddScoped<ITokenRevoker, TokenRevoker>();
         services.AddScoped<IUsageCounter, Data.UsageCounter>();
         services.AddScoped<FacebookOAuth>();
         services.AddScoped<IFacebookOAuth>(sp => sp.GetRequiredService<FacebookOAuth>());

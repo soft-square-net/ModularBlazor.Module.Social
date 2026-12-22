@@ -207,6 +207,58 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.M
                     b.ToTable("social_oauth_states", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.PendingRevocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("OwnApp")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("SecretRef")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "NextAttemptAt");
+
+                    b.ToTable("social_pending_revocations", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Social.Core.Accounts.SocialAccount", b =>
                 {
                     b.Property<Guid>("Id")

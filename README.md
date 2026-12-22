@@ -151,6 +151,7 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
 | Status of a request | `GET https://{domain}/api/social/legal/data-deletion/status?code={32 hex}` |
 | Meta data-deletion callback | `POST https://{domain}/api/social/legal/meta/data-deletion` (form field `signed_request`) |
 | Meta deauthorize callback | `POST https://{domain}/api/social/legal/meta/deauthorize` (form field `signed_request`) |
+| TikTok webhook (`authorization.removed`) | `POST https://{domain}/api/social/legal/tiktok/webhook` (JSON body, header `TikTok-Signature`) |
 
 - **Whose details.** The owning legal entity's names (ar/en) and Primary domain come from Organization; the contact mailbox is this module's own
   Settings value. Organization's reader needs a signed-in caller, so an anonymous page cannot call it. A per-tenant public copy
@@ -176,12 +177,34 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
   stored token from the vault, deletes the comments and numbers read for those accounts' posts, disconnects the account and forgets the person id.
   A failure keeps the request open for the next pass (the status page says "will be tried again"). Posts the newsroom itself made stay.
 - **Not covered.** Accounts connected before this change have no stored person id and cannot be matched (reconnect them); accounts of the tenant's own
-  app are not touched by the platform app's callbacks; X, LinkedIn, TikTok, YouTube/Google and
-  Telegram have no automatic deletion path here: disconnect in Accounts, remove the app's access on the network, or write to the contact mailbox.
+  app are not touched by the platform app's callbacks (a tenant's own TikTok app would need its own webhook secret; not built).
+- **Disconnect and token revocation (per network).** Whenever an account is disconnected (an administrator, the Meta deauthorize callback, the
+  deletion processor, TikTok's webhook) the account is saved as disconnected first and nothing waits for the network. Then the token is revoked at
+  the network where one has a documented call (`ITokenRevoker`, `TokenRevoker`; endpoints in `Social:<Network>:RevokeUrl`), signed by the app that issued
+  it, and forgotten in the vault. If the call fails (network down, rate limit, refusal) a `pending_revocations` row keeps only the vault *reference* (never the
+  token or a person), the failure is logged by network and kind only, and the background service tries again (15 min, doubling, at most 24 h apart);
+  after 6 failed tries the token is deleted here anyway and the audit trail says it was not revoked. A token the network calls invalid counts as revoked.
+
+  | Network | Revoke on disconnect | Inbound callback | A person's deletion request |
+  |---|---|---|---|
+  | Facebook, Instagram | none (the Meta callbacks cover it; token only forgotten) | Meta data-deletion + deauthorize | queue, as above |
+  | X | `POST api.x.com/2/oauth2/revoke` (refresh token) | none exists (X offers a pull-based compliance stream; not built) | disconnect in Accounts (revoke + forget), by e-mail |
+  | LinkedIn | `POST linkedin.com/oauth/v2/revoke` | none found | disconnect in Accounts, by e-mail |
+  | TikTok | `POST open.tiktokapis.com/v2/oauth/revoke/` | `authorization.removed` webhook: disconnect the open id's accounts in every tenant (no revoke call, TikTok did it); reason 2 (TikTok account deleted) also deletes the comments and numbers | via the webhook |
+  | YouTube (Google) | `POST oauth2.googleapis.com/revoke` | none (Google has no such webhook) | disconnect in Accounts, by e-mail |
+  | Telegram | none: no API call revokes a bot token (BotFather `/revoke`, manual) | none | disconnect in Accounts deletes the bot token here |
+
+  Honest limits: for X, LinkedIn, YouTube and Telegram nothing reaches us when a person removes the app on the network, and nothing here deletes a *person's*
+  comments and numbers on request except for Meta and TikTok account deletion; an administrator disconnects the account (the history of comments stays
+  with the newsroom's posts). The TikTok signature (`TikTok-Signature: t=..,s=..`, HMAC-SHA256 over `t + "." + body` keyed with the client secret) is
+  checked before the body is read and a timestamp more than `Social:Legal:WebhookToleranceSeconds` (300) off is refused (TikTok documents no tolerance).
+  TikTok's pages say nothing about the callback's response code or retries (we answer `200 {}`), and nothing obliging deletion after removal.
 - **Unverified.** No real Meta `signed_request` was ever tested (only ones built in tests); the pages were never opened in a browser; the wording is a
   draft that needs the organisation's lawyer's review; whether the platform resolves the tenant for an anonymous request on the Primary domain is not
   verified (the pages need a tenant); `TenantsErasure` and the processor were never run against a real tenant directory; migrations are generated for
-  all four providers but not run on real databases.
+  all four providers but not run on real databases. **Revoke:** none of the four revoke endpoints was called against a live network (LinkedIn's `/oauth/v2/revoke`
+  is known only from a community answer, not from LinkedIn's own documentation; X's and Google's exact request shape was read from docs, not exercised);
+  the TikTok webhook was only tested with signatures built in tests.
 
 ## Rules, drafts and the scheduler (S2)
 

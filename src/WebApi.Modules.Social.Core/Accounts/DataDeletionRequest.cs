@@ -103,6 +103,13 @@ public sealed class AccountsOfPlatformUserSpec : Specification<SocialAccount>
         Query.Where(a => a.PlatformUserId == platformUserId && networks.Contains(a.Network) && !a.OwnApp);
 }
 
+/// <summary>The accounts (tracked) of a person that a network names by the id it gave the account (TikTok's open id is the account's own external id). Platform app only.</summary>
+public sealed class AccountsOfExternalUserSpec : Specification<SocialAccount>
+{
+    public AccountsOfExternalUserSpec(IReadOnlyCollection<string> networks, string externalId) =>
+        Query.Where(a => a.ExternalId == externalId && networks.Contains(a.Network) && !a.OwnApp);
+}
+
 public sealed class PostsOfAccountSpec : Specification<SocialPost>
 {
     public PostsOfAccountSpec(Guid accountId) => Query.Where(p => p.AccountId == accountId).AsNoTracking();

@@ -22,7 +22,7 @@ public class RoutePermissionTests
     private static readonly HashSet<string> Anonymous = [];
 
     /// <summary>The five public legal routes: Meta, Google, TikTok and LinkedIn reviewers and readers open them without signing in.</summary>
-    private static readonly string[] LegalRoutes = ["Social_PrivacyPage", "Social_TermsPage", "Social_DataDeletionPage", "Social_DataDeletionStatusPage", "Social_MetaDataDeletion", "Social_MetaDeauthorize"];
+    private static readonly string[] LegalRoutes = ["Social_PrivacyPage", "Social_TermsPage", "Social_DataDeletionPage", "Social_DataDeletionStatusPage", "Social_MetaDataDeletion", "Social_MetaDeauthorize", "Social_TikTokWebhook"];
 
     private static Dictionary<string, string[]> Routes()
     {
@@ -38,6 +38,7 @@ public class RoutePermissionTests
         builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalPagesService>(_ => null!);
         builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.DataDeletionService>(_ => null!);
         builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.DeauthorizationService>(_ => null!);
+        builder.Services.AddSingleton<soft.square.net.WebApi.Modules.Social.UseCases.Legal.TikTokWebhookService>(_ => null!);
         var app = builder.Build();
         var workflow = app.MapGroup("/workflow");
         soft.square.net.WebApi.Modules.Social.Web.Workflow.WorkflowRoutes.MapConfirmSubmitted(workflow);

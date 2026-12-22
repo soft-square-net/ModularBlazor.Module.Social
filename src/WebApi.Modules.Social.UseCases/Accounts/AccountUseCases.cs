@@ -72,7 +72,7 @@ public static class TelegramInput
 
 public sealed record DisconnectAccountCommand(Guid Id) : ICommand<Result>;
 
-public sealed class DisconnectAccountHandler(IRepository<SocialAccount> accounts, SocialSecrets secrets, AuditTrail audit, TimeProvider clock)
+public sealed class DisconnectAccountHandler(IRepository<SocialAccount> accounts, TokenDisposal tokens, AuditTrail audit, TimeProvider clock)
     : ICommandHandler<DisconnectAccountCommand, Result>
 {
     public async ValueTask<Result> Handle(DisconnectAccountCommand command, CancellationToken ct)
@@ -82,7 +82,8 @@ public sealed class DisconnectAccountHandler(IRepository<SocialAccount> accounts
         if (account.Status == AccountStatus.Disconnected) return Result.Success();
         var reference = account.Disconnect(clock.GetUtcNow());
         await accounts.UpdateAsync(account, ct);
-        if (reference is not null) await secrets.ForgetTokenAsync(account.Id, reference, ct);
+        // The account is disconnected and saved first: the network being slow or down never blocks it. The token is revoked there, or queued to be.
+        await tokens.DisposeAsync(account, reference, revokeAtNetwork: true, ct);
         await audit.RecordAsync(AuditActions.AccountDisconnected, account.Id, null, $"{account.Network}: {account.DisplayName}", ct);
         return Result.Success();
     }

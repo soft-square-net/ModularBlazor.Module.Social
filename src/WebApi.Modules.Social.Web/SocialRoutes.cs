@@ -91,6 +91,7 @@ public sealed class SocialRoutes : ICarterModule
         LegalPages.GetDeletionStatusPage.Map(legal);
         LegalPages.ReceiveMetaDeletion.Map(legal);
         LegalPages.ReceiveMetaDeauthorize.Map(legal);
+        LegalPages.ReceiveTikTokWebhook.Map(legal);
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SocialProblemsFilter>();
         Rules.ListRules.Map(rules);
