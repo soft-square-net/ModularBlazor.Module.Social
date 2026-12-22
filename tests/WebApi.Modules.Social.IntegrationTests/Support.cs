@@ -436,6 +436,23 @@ public sealed class FakeEvents : IIntegrationEvents
     }
 }
 
+/// <summary>A token revoke that records what it was asked and answers as told (never a network).</summary>
+public sealed class FakeRevoker : ITokenRevoker
+{
+    public HashSet<string> Networks { get; } = [SocialNetworkKeys.X, SocialNetworkKeys.LinkedIn, SocialNetworkKeys.TikTok, SocialNetworkKeys.YouTube];
+    public List<(string Network, string Token, bool OwnApp)> Calls { get; } = [];
+    /// <summary>What the next calls answer (null: success). Set to a failure to see the retry path.</summary>
+    public NetworkError? Answer { get; set; }
+    public Exception? Throw { get; set; }
+    public bool Supports(string network) => Networks.Contains(network);
+    public Task<NetworkOutcome<bool>> RevokeAsync(string network, string token, bool ownApp, CancellationToken ct)
+    {
+        Calls.Add((network, token, ownApp));
+        if (Throw is not null) throw Throw;
+        return Task.FromResult(Answer is null ? NetworkOutcome<bool>.Success(true) : NetworkOutcome<bool>.Fail(Answer.Kind, Answer.Message));
+    }
+}
+
 /// <summary>The module wired by hand over a real (SQLite) database, the platform's repositories and fakes for everything outside.</summary>
 public sealed class Harness : IDisposable
 {
@@ -498,8 +515,11 @@ public sealed class Harness : IDisposable
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalSnapshots LegalCopy => new(LegalRepo, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalPagesService Pages => new(LegalRepo, Apps, Options);
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.DataDeletionService Deletions => new(DeletionRepo, Options, Pages, AuditTrail, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
-    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantErasure Erasure => new(Accounts, Posts, Comments, Metrics, Secrets, AuditTrail, Clock);
-    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantDeauthorization Deauthorizer => new(Accounts, Secrets, AuditTrail, Clock);
+    public FakeRevoker Revoker { get; } = new();
+    public EfRepository<SocialDbContext, PendingRevocation> PendingRepo => new(Context);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Accounts.TokenDisposal Tokens => new(Revoker, Secrets, PendingRepo, AuditTrail, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantErasure Erasure => new(Accounts, Posts, Comments, Metrics, Tokens, AuditTrail, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantDeauthorization Deauthorizer => new(Accounts, Tokens, AuditTrail, Clock);
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.DeauthorizationService DeauthorizationOver(soft.square.net.WebApi.Modules.Social.UseCases.Legal.IMetaDeauthorization across) =>
         new(across, Options, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
     /// <summary>What a signed-in visit to the Accounts or Settings page does: copy Organization's public details for the anonymous pages.</summary>
@@ -629,7 +649,7 @@ public sealed class Harness : IDisposable
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.RefreshStatsHandler RefreshStats() => new(Posts, Metrics, Comments, Accounts, Networks, Access, Clock);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.ListCommentsHandler ListComments() => new(Posts, Comments, Options);
     public soft.square.net.WebApi.Modules.Social.UseCases.Stats.PurgeCommentsHandler PurgeComments() => new(Posts, Purger, Access);
-    public DisconnectAccountHandler Disconnect() => new(Accounts, Secrets, AuditTrail, Clock);
+    public DisconnectAccountHandler Disconnect() => new(Accounts, Tokens, AuditTrail, Clock);
 
     /// <summary>A connected YouTube channel, made through the real connector (the refresh token goes to the vault).</summary>
     public async Task<SocialAccount> ConnectedYouTubeAsync(string refresh = "YT-REFRESH-TOKEN")

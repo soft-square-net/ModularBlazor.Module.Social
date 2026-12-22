@@ -21,12 +21,12 @@ public sealed class AcrossHarnesses(params Harness[] harnesses) : IMetaErasure
 {
     public int Calls;
     public Exception? FailWith { get; set; }
-    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
         Calls++;
         if (FailWith is { } failure) throw failure;
         var total = ErasureResult.None;
-        foreach (var h in harnesses) total = total.Plus(await h.Erasure.EraseAsync(networks, platformUserId, ct));
+        foreach (var h in harnesses) total = total.Plus(await h.Erasure.EraseAsync(networks, platformUserId, ct, byExternalId));
         return total;
     }
 }
@@ -35,11 +35,11 @@ public sealed class AcrossHarnesses(params Harness[] harnesses) : IMetaErasure
 public sealed class DeauthAcrossHarnesses(params Harness[] harnesses) : IMetaDeauthorization
 {
     public Exception? FailWith { get; set; }
-    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
         if (FailWith is { } failure) throw failure;
         var total = 0;
-        foreach (var h in harnesses) total += await h.Deauthorizer.DisconnectAsync(networks, platformUserId, ct);
+        foreach (var h in harnesses) total += await h.Deauthorizer.DisconnectAsync(networks, platformUserId, ct, byExternalId);
         return total;
     }
 }

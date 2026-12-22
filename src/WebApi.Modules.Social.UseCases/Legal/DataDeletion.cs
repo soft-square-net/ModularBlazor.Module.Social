@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Modules.Social.Core.Audit;
 using soft.square.net.WebApi.Modules.Social.Core.Posts;
 using soft.square.net.WebApi.Modules.Social.Core.Stats;
 using soft.square.net.WebApi.Modules.Social.UseCases.Ports;
+using soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 
 namespace soft.square.net.WebApi.Modules.Social.UseCases.Legal;
 
@@ -19,7 +20,8 @@ public sealed record ErasureResult(int Accounts, int Comments, int Metrics)
 /// <summary>Removes a network user's data in <em>every</em> tenant (the platform's app is shared, so the person may have connected accounts in several). Implemented over the tenant directory.</summary>
 public interface IMetaErasure
 {
-    Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct);
+    /// <param name="byExternalId">The id names the account itself (TikTok's open id) and not the person who connected it through Meta's app.</param>
+    Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false);
 }
 
 /// <summary>
@@ -27,11 +29,13 @@ public interface IMetaErasure
 /// person's id is cleared), and the comments and numbers read for their posts are deleted. The posts themselves are the tenant's stories and stay.
 /// </summary>
 public sealed class TenantErasure(IRepository<SocialAccount> accounts, IRepository<SocialPost> posts, IRepository<SocialComment> comments, IRepository<SocialMetric> metrics,
-    SocialSecrets secrets, AuditTrail audit, TimeProvider clock)
+    Accounts.TokenDisposal tokens, AuditTrail audit, TimeProvider clock)
 {
-    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
-        var found = await accounts.ListAsync(new AccountsOfPlatformUserSpec(networks, platformUserId), ct);
+        var found = byExternalId
+            ? await accounts.ListAsync(new AccountsOfExternalUserSpec(networks, platformUserId), ct)
+            : await accounts.ListAsync(new AccountsOfPlatformUserSpec(networks, platformUserId), ct);
         var result = ErasureResult.None;
         foreach (var account in found)
         {
@@ -43,7 +47,8 @@ public sealed class TenantErasure(IRepository<SocialAccount> accounts, IReposito
 
             var reference = account.EraseForDeletion(clock.GetUtcNow());
             await accounts.UpdateAsync(account, ct);
-            if (reference is not null) await secrets.ForgetTokenAsync(account.Id, reference, ct);
+            // A person asked for their data to go: the token is revoked at the network too, where it has an endpoint (and queued to be, when that fails).
+            await tokens.DisposeAsync(account, reference, revokeAtNetwork: !byExternalId, ct);
             // No name, id or token in the audit: the network and the counts only.
             await audit.RecordAsync(AuditActions.DeletionCompleted, account.Id, null, $"{account.Network}: {gone.Count} comments, {numbers.Count} metrics deleted", ct);
             result = result.Plus(new ErasureResult(1, gone.Count, numbers.Count));

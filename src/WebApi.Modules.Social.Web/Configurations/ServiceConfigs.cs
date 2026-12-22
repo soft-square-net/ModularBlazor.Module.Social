@@ -27,6 +27,7 @@ public static class ServiceConfigs
         services.AddScoped<SocialNetworks>();
         services.AddScoped<SocialSecrets>();
         services.AddScoped<AuditTrail>();
+        services.AddScoped<UseCases.Accounts.TokenDisposal>();
         services.AddScoped<AccountConnector>();
         services.AddScoped<UseCases.Settings.PlatformApps>();
         services.AddScoped<FacebookPages>();
@@ -58,6 +59,7 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Legal.TenantErasure>();
         services.AddScoped<UseCases.Legal.TenantDeauthorization>();
         services.AddScoped<UseCases.Legal.DeauthorizationService>();
+        services.AddScoped<UseCases.Legal.TikTokWebhookService>();
 
         // Content's story events (the same types are the manifest's Subscriptions).
         foreach (var type in UseCases.Events.SocialEvents.Subscriptions)

@@ -123,3 +123,33 @@ public sealed class ReceiveMetaDeauthorize : IEndpoint
         };
     }
 }
+
+/// <summary>
+/// POST /legal/tiktok/webhook: TikTok's webhook (the callback URL in TikTok's developer portal), for its <c>authorization.removed</c> event: the person disconnected the app
+/// from TikTok (or deleted their account). The <c>TikTok-Signature</c> header is checked before the body is read; a good one disconnects that person's accounts and answers
+/// 200 (also for a person nobody knows); anything else is refused (400) and nothing changes.
+/// </summary>
+public sealed class ReceiveTikTokWebhook : IEndpoint
+{
+    public const int MaxBody = 8192;
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder legal) =>
+        legal.MapPost("/tiktok/webhook", HandleAsync).AllowAnonymous().ExcludeFromDescription().WithName("Social_TikTokWebhook");
+
+    public static async Task<IResult> HandleAsync(HttpContext context, TikTokWebhookService webhook, CancellationToken ct)
+    {
+        var request = context.Request;
+        context.Response.Headers["Cache-Control"] = "no-store";
+        if (request.ContentLength is not { } length || length > MaxBody) return Results.Problem("The request is not accepted.", statusCode: StatusCodes.Status413PayloadTooLarge);
+
+        string body;
+        using (var reader = new StreamReader(request.Body, System.Text.Encoding.UTF8, false, 1024, leaveOpen: true)) body = await reader.ReadToEndAsync(ct);
+        return await webhook.ReceiveAsync(request.Headers["TikTok-Signature"].ToString(), body, ct) switch
+        {
+            TikTokWebhookOutcome.Done => Results.Json(new { }),
+            TikTokWebhookOutcome.NotConfigured => Results.Problem("TikTok is not set up on this platform.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            TikTokWebhookOutcome.Failed => Results.Problem("Try again later.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            _ => Results.Problem("The signature is not valid.", statusCode: StatusCodes.Status400BadRequest)
+        };
+    }
+}

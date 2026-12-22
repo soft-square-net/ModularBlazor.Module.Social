@@ -75,6 +75,8 @@ public sealed class XOptions
     public string RedirectUri { get; set; } = "";
     public string AuthorizeUrl { get; set; } = "https://x.com/i/oauth2/authorize";
     public string TokenUrl { get; set; } = "https://api.x.com/2/oauth2/token";
+    /// <summary>Where a token is revoked when its account is disconnected (documented endpoint; unverified against the live service).</summary>
+    public string RevokeUrl { get; set; } = "https://api.x.com/2/oauth2/revoke";
     public string ApiBaseUrl { get; set; } = "https://api.x.com/2";
     /// <summary><c>offline.access</c> gives the refresh token the module keeps. Unverified: check the scope names on X's pages.</summary>
     public string Scopes { get; set; } = "tweet.read tweet.write users.read offline.access media.write";
@@ -115,6 +117,8 @@ public sealed class LinkedInOptions
     public string RedirectUri { get; set; } = "";
     public string AuthorizeUrl { get; set; } = "https://www.linkedin.com/oauth/v2/authorization";
     public string TokenUrl { get; set; } = "https://www.linkedin.com/oauth/v2/accessToken";
+    /// <summary>Where a token is revoked when its account is disconnected (documented endpoint; unverified against the live service).</summary>
+    public string RevokeUrl { get; set; } = "https://www.linkedin.com/oauth/v2/revoke";
     public string ApiBaseUrl { get; set; } = "https://api.linkedin.com/rest";
     /// <summary>The <c>LinkedIn-Version</c> header (yyyymm); LinkedIn retires versions after about a year.</summary>
     public string ApiVersion { get; set; } = "202511";
@@ -137,6 +141,8 @@ public sealed class TikTokOptions
     public string RedirectUri { get; set; } = "";
     public string AuthorizeUrl { get; set; } = "https://www.tiktok.com/v2/auth/authorize/";
     public string TokenUrl { get; set; } = "https://open.tiktokapis.com/v2/oauth/token/";
+    /// <summary>Where a token is revoked when its account is disconnected (documented endpoint; unverified against the live service).</summary>
+    public string RevokeUrl { get; set; } = "https://open.tiktokapis.com/v2/oauth/revoke/";
     public string ApiBaseUrl { get; set; } = "https://open.tiktokapis.com/v2";
     public string Scopes { get; set; } = "user.info.basic,video.publish";
     /// <summary>
@@ -188,6 +194,8 @@ public sealed class YouTubeOptions
     public string RedirectUri { get; set; } = "";
     public string AuthorizeUrl { get; set; } = "https://accounts.google.com/o/oauth2/v2/auth";
     public string TokenUrl { get; set; } = "https://oauth2.googleapis.com/token";
+    /// <summary>Where a token is revoked when its account is disconnected (documented endpoint; unverified against the live service).</summary>
+    public string RevokeUrl { get; set; } = "https://oauth2.googleapis.com/revoke";
     public string ApiBaseUrl { get; set; } = "https://www.googleapis.com/youtube/v3";
     public string UploadUrl { get; set; } = "https://www.googleapis.com/upload/youtube/v3/videos";
     /// <summary>The permissions asked: upload, read the channel, and delete a video again. Check them on Google's pages.</summary>
@@ -319,4 +327,7 @@ public sealed class LegalPagesOptions
     public bool ProcessorEnabled { get; set; } = true;
     public int ProcessorSeconds { get; set; } = 30;
     public int ProcessorBatch { get; set; } = 20;
+
+    /// <summary>How far a TikTok webhook's timestamp may be from now (a replay guard; TikTok documents no value).</summary>
+    public int WebhookToleranceSeconds { get; set; } = 300;
 }

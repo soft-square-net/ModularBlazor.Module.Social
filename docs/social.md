@@ -137,6 +137,11 @@ Public privacy, terms and data-deletion pages (Arabic default, English on reques
 `/api/social/legal/...`; see the README section "Legal pages and data deletion (S8)" for the URLs, the snapshot of the organisation's public details,
 the removal flow and what is unverified or not built.
 Meta's deauthorize callback (`POST /api/social/legal/meta/deauthorize`) disconnects the person's platform-app accounts in every tenant and forgets their tokens, keeping comments and numbers.
+Disconnecting an account revokes its token at X, LinkedIn, TikTok and Google/YouTube (best effort: the disconnect is saved first, a failed revoke is queued in
+`pending_revocations` and retried by the background service, and the token is deleted locally after six failed tries). Telegram has no revoke call (BotFather, manual).
+TikTok sends `authorization.removed` to `POST /api/social/legal/tiktok/webhook` (signed with the app's client secret): the person's accounts are disconnected, and
+when the TikTok account was deleted the comments and numbers go too. X, LinkedIn and Google send nothing when a person removes the app. See the README for the table.
+
 The Settings page lists the five addresses to paste into the Meta app registration (`SettingsDto.LegalUrls`), once the details are complete.
 
 ## Typed reject reason

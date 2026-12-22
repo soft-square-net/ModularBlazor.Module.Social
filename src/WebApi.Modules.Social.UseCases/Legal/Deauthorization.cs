@@ -10,7 +10,8 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Legal;
 /// <summary>Disconnects a network user's accounts in <em>every</em> tenant (the platform's app is shared). Implemented over the tenant directory. Returns how many accounts were disconnected.</summary>
 public interface IMetaDeauthorization
 {
-    Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct);
+    /// <param name="byExternalId">The id names the account itself (TikTok's open id), and the network has already revoked the token.</param>
+    Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false);
 }
 
 /// <summary>
@@ -18,17 +19,20 @@ public interface IMetaDeauthorization
 /// tokens are forgotten in the vault. Nothing else is deleted (comments and numbers go only through the data-deletion flow), and the person's id is kept so that a later
 /// data-deletion request still finds the accounts. An account that is already disconnected is left as it is, so repeating the call changes nothing.
 /// </summary>
-public sealed class TenantDeauthorization(IRepository<SocialAccount> accounts, SocialSecrets secrets, AuditTrail audit, TimeProvider clock)
+public sealed class TenantDeauthorization(IRepository<SocialAccount> accounts, Accounts.TokenDisposal tokens, AuditTrail audit, TimeProvider clock)
 {
-    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
         var count = 0;
-        foreach (var account in await accounts.ListAsync(new AccountsOfPlatformUserSpec(networks, platformUserId), ct))
+        var found = byExternalId
+            ? await accounts.ListAsync(new AccountsOfExternalUserSpec(networks, platformUserId), ct)
+            : await accounts.ListAsync(new AccountsOfPlatformUserSpec(networks, platformUserId), ct);
+        foreach (var account in found)
         {
             if (account.Status == AccountStatus.Disconnected) continue;
             var reference = account.Disconnect(clock.GetUtcNow());
             await accounts.UpdateAsync(account, ct);
-            if (reference is not null) await secrets.ForgetTokenAsync(account.Id, reference, ct);
+            await tokens.DisposeAsync(account, reference, revokeAtNetwork: !byExternalId, ct); // the person removed the app: the network has the token revoked already
             // The network only: no person id, name or token.
             await audit.RecordAsync(AuditActions.AccountDisconnected, account.Id, null, $"{account.Network}: the person removed the app", ct);
             count++;

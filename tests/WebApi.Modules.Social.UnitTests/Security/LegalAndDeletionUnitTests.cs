@@ -402,7 +402,7 @@ public class DeauthorizationServiceTests
     {
         public List<(string[] Networks, string User)> Calls { get; } = [];
         public Exception? Fail { get; set; }
-        public Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+        public Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
         {
             if (Fail is not null) throw Fail;
             Calls.Add(([.. networks], platformUserId));

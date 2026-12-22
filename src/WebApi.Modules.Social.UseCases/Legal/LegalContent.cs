@@ -195,16 +195,20 @@ public static class LegalPageRenderer
         ?
         [
             ("كيف تحذف بياناتك", ["<ol><li>" + E("فيسبوك وإنستغرام: افتح إعدادات حسابك ← التطبيقات والمواقع الإلكترونية (أو الأنشطة والتطبيقات) ← أزل هذا التطبيق. ترسل Meta إلينا طلب حذف تلقائيًا فنفصل حساباتك التي ربطتها بواسطة هذا التطبيق، ونحذف رموز الإذن والتعليقات والأعداد المحفوظة لها، ونمنحك رمز تأكيد.")
-                + "</li><li>" + E("مسؤول غرفة الأخبار: افصل الحساب من صفحة «الحسابات» فيُحذف رمز الإذن فورًا.")
-                + "</li><li>" + E("أي شبكة أخرى (يوتيوب، إكس، لينكدإن، تيك توك، تيليغرام): افصل الحساب من «الحسابات»، أو اسحب الإذن من إعدادات حسابك على الشبكة، أو راسلنا على ") + Mail(p, true) + E(" مع اسم الشبكة والحساب.") + "</li></ol>"]),
+                + "</li><li>" + E("تيك توك: أزل هذا التطبيق من إعدادات حسابك في تيك توك. ترسل تيك توك إشعارًا إلينا فنفصل الحسابات التي ربطتها بواسطة هذا التطبيق (وقد ألغت تيك توك الرمز بنفسها). وإذا حذفت حسابك في تيك توك نحذف أيضًا التعليقات والأعداد المحفوظة له.")
+                + "</li><li>" + E("مسؤول غرفة الأخبار: افصل الحساب من صفحة «الحسابات». يُحذف رمز الإذن هنا فورًا، ولدى إكس ولينكدإن وتيك توك ويوتيوب نطلب من الشبكة أيضًا إلغاء الرمز. وإذا تعذّر الوصول إلى الشبكة نعيد المحاولة ونحذف الرمز هنا بعد ست محاولات على الأكثر؛ ولا ينتظر الفصل ردّ الشبكة أبدًا.")
+                + "</li><li>" + E("إكس ولينكدإن ويوتيوب: يمكنك أيضًا سحب الإذن من إعدادات حسابك على الشبكة. لا تُعلمنا هذه الشبكات بذلك، فراسلنا على ") + Mail(p, true) + E(" مع اسم الشبكة والحساب ليفصل مسؤول غرفة الأخبار الحساب.")
+                + "</li><li>" + E("تيليغرام: لا يوجد تسجيل دخول لإزالته. فصل الحساب يحذف رمز البوت هنا، وليس في تيليغرام أمر لإلغاء الرمز، فألغِ رمز البوت عبر BotFather (‎/revoke‎) أو أزل البوت من القناة إن أردت أن يتوقف عمله فيها.") + "</li></ol>"]),
             ("ما الذي نحذفه", ["رموز الإذن المخزّنة، ومعرّفك لدى الشبكة، والتعليقات التي قرأناها على منشورات الحساب، وأعداد المشاهدات المحفوظة له. ويبقى سجل المنشورات نفسها (أخبار المؤسسة) وسجل التدقيق دون أي رمز أو معرّف شخصي."]),
             ("تحقق من حالة طلبك", ["أدخل رمز التأكيد الذي حصلت عليه:", form])
         ]
         :
         [
             ("How to delete your data", ["<ol><li>" + E("Facebook and Instagram: open your account settings → Apps and Websites (or Activity and apps) → remove this app. Meta sends us a deletion request automatically; we disconnect the accounts you connected through this app, delete the permission tokens, the comments and the numbers kept for them, and give you a confirmation code.")
-                + "</li><li>" + E("A newsroom administrator: disconnect the account on the Accounts page; its permission token is deleted at once.")
-                + "</li><li>" + E("Any other network (YouTube, X, LinkedIn, TikTok, Telegram): disconnect the account on the Accounts page, remove the permission in your account settings on that network, or write to ") + Mail(p, false) + E(" with the network and the account name.") + "</li></ol>"]),
+                + "</li><li>" + E("TikTok: remove this app in your TikTok settings. TikTok tells us, and we disconnect the accounts you connected through this app (TikTok has already revoked the token). If you deleted your TikTok account, we also delete the comments and the numbers kept for it.")
+                + "</li><li>" + E("A newsroom administrator: disconnect the account on the Accounts page. Its permission token is deleted here at once, and for X, LinkedIn, TikTok and YouTube we also ask the network to revoke it. If the network cannot be reached we try again and delete the token here after at most six tries; disconnecting never waits for the network.")
+                + "</li><li>" + E("X, LinkedIn, YouTube: you can also remove the permission in your account settings on that network. These networks do not tell us when you do, so write to ") + Mail(p, false) + E(" with the network and the account name, and a newsroom administrator disconnects the account.")
+                + "</li><li>" + E("Telegram: there is no sign-in to remove. Disconnecting the account deletes the bot token here; Telegram has no call to revoke it, so revoke the bot's token with BotFather (/revoke) or remove the bot from the channel if you want it to stop working there.") + "</li></ol>"]),
             ("What we delete", ["The stored permission tokens, your identifier on the network, the comments we read on the account's posts and the numbers kept for them. The history of the posts themselves (the organisation's stories) and the audit log stay, without any token or personal identifier."]),
             ("Check the status of your request", ["Enter the confirmation code you were given:", form])
         ];

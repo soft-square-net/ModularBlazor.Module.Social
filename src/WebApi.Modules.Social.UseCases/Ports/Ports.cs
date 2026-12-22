@@ -59,6 +59,20 @@ public interface IFacebookOAuth
 
 public sealed record FacebookPage(string Id, string Name, string AccessToken);
 
+/// <summary>
+/// Revokes a token at its network when the account is disconnected. Only the networks with a documented revoke endpoint are <see cref="Supports"/>ed (X, LinkedIn, TikTok,
+/// Google/YouTube); for the others (Telegram, Meta) the token is just forgotten here. The token is handed in for the one call and never logged.
+/// </summary>
+public interface ITokenRevoker
+{
+    bool Supports(string network);
+    /// <summary>
+    /// Success when the network revoked it or no longer knows it (it was already revoked: nothing is left to do). A <see cref="NetworkErrorKind.Unavailable"/> or
+    /// <see cref="NetworkErrorKind.RateLimited"/> error is worth trying again; <see cref="NetworkErrorKind.Rejected"/> is not.
+    /// </summary>
+    Task<NetworkOutcome<bool>> RevokeAsync(string network, string token, bool ownApp, CancellationToken ct);
+}
+
 /// <summary>The Google sign-in's server side for a YouTube channel (Infrastructure implements it over Google's OAuth endpoints).</summary>
 public interface IYouTubeOAuth
 {

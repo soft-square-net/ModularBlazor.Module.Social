@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Social.UseCases;
+using soft.square.net.WebApi.Modules.Social.UseCases.Accounts;
 using soft.square.net.WebApi.Modules.Social.UseCases.Legal;
 
 namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Scheduling;
@@ -15,14 +16,14 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Scheduling;
 /// </summary>
 public sealed class TenantsErasure(IServiceProvider services, ITenantDirectory tenants) : IMetaErasure
 {
-    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<ErasureResult> EraseAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
         if (string.IsNullOrWhiteSpace(platformUserId)) return ErasureResult.None;
         var total = ErasureResult.None;
         foreach (var tenant in tenants.All.Where(t => t.IsActive))
         {
             await using var scope = services.CreateTenantScope(tenant);
-            total = total.Plus(await scope.ServiceProvider.GetRequiredService<TenantErasure>().EraseAsync(networks, platformUserId, ct));
+            total = total.Plus(await scope.ServiceProvider.GetRequiredService<TenantErasure>().EraseAsync(networks, platformUserId, ct, byExternalId));
         }
         return total;
     }
@@ -31,14 +32,14 @@ public sealed class TenantsErasure(IServiceProvider services, ITenantDirectory t
 /// <summary>Disconnects a network user's accounts in every active tenant, each in its own tenant scope; a failing tenant fails the whole call (the answer is then not "done").</summary>
 public sealed class TenantsDeauthorization(IServiceProvider services, ITenantDirectory tenants) : IMetaDeauthorization
 {
-    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct, bool byExternalId = false)
     {
         if (string.IsNullOrWhiteSpace(platformUserId)) return 0;
         var total = 0;
         foreach (var tenant in tenants.All.Where(t => t.IsActive))
         {
             await using var scope = services.CreateTenantScope(tenant);
-            total += await scope.ServiceProvider.GetRequiredService<TenantDeauthorization>().DisconnectAsync(networks, platformUserId, ct);
+            total += await scope.ServiceProvider.GetRequiredService<TenantDeauthorization>().DisconnectAsync(networks, platformUserId, ct, byExternalId);
         }
         return total;
     }
@@ -73,6 +74,8 @@ public sealed class DataDeletionProcessor(IServiceProvider services, ITenantDire
             {
                 await using var scope = services.CreateTenantScope(tenant);
                 done += await scope.ServiceProvider.GetRequiredService<DataDeletionService>().ProcessDueAsync(erasure, options.Value.Legal.ProcessorBatch, ct);
+                // Tokens whose revoke at the network failed when the account was disconnected: tried again, and forgotten after the last try.
+                done += await scope.ServiceProvider.GetRequiredService<TokenDisposal>().RetryDueAsync(options.Value.Legal.ProcessorBatch, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
