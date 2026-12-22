@@ -82,8 +82,9 @@ public sealed class FakeNetwork(string key) : ISocialNetwork
 
 public sealed class FakeStories : IPublishedStorySource
 {
-    public PublishedStory? Story { get; set; } = new("story1", "عنوان الخبر", "1700000000", "ar", ["ar", "en"], "/ar/story1", "https://news.test/i.jpg");
-    public Task<PublishedStory?> GetAsync(string publicId, string? culture, CancellationToken ct) => Task.FromResult(Story);
+    public PublishedStory? Story { get; set; } = new("story1", "عنوان الخبر", "1700000000", "ar", ["ar", "en"], "/ar/story1", "https://news.test/i.jpg", "ar");
+    public List<string?> Asked { get; } = [];
+    public Task<PublishedStory?> GetAsync(string publicId, string? culture, CancellationToken ct) { Asked.Add(culture); return Task.FromResult(Story); }
 }
 
 public sealed class FakeLegal : ILegalEntityStatusReader
