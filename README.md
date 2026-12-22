@@ -160,7 +160,7 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
 - **Incomplete details.** Privacy and terms answer `503` with a "not ready" page that lists exactly what is missing (never blanks or invented text);
   the deletion page is always served, with a notice. Page addresses use `Social:Legal:BaseUrl`, else `https://{PrimaryDomain}`, else the request's own origin.
 - **Where to find the addresses.** The Settings page has a read-only "Addresses for the app registration" section: privacy, terms, data-deletion
-  instructions and the Meta deletion and deauthorize callbacks, built from `Social:Legal:BaseUrl` or `https://{PrimaryDomain}` (`SettingsDto.LegalUrls`, `LegalUrls.Build`). They
+  instructions, the Meta deletion and deauthorize callbacks and the TikTok webhook, built from `Social:Legal:BaseUrl` or `https://{PrimaryDomain}` (`SettingsDto.LegalUrls`, `LegalUrls.Build`). They
   show only when the organisation's details, a valid primary domain and the contact mailbox are all set, otherwise a "not ready" note. Plain selectable
   text (left-to-right inside the RTL page); no copy button, as MudTail has no such pattern in this module.
 - **Meta callback.** The `signed_request` is checked (HMAC-SHA256 with `Social:Facebook:AppSecret`, constant-time; the platform secret lives in options,

@@ -358,6 +358,7 @@ public class LegalUrlsTests
         Assert.Equal("https://news.example/api/social/legal/data-deletion", urls.DataDeletionUrl);
         Assert.Equal("https://news.example/api/social/legal/meta/data-deletion", urls.MetaDeletionCallbackUrl);
         Assert.Equal("https://news.example/api/social/legal/meta/deauthorize", urls.MetaDeauthorizeCallbackUrl);
+        Assert.Equal("https://news.example/api/social/legal/tiktok/webhook", urls.TikTokWebhookUrl);
     }
 
     [Fact]

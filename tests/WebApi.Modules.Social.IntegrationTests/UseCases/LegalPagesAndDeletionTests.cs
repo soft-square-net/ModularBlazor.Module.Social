@@ -62,6 +62,7 @@ public sealed class LegalHost : IAsyncDisposable
         builder.Services.AddScoped(_ => h.Pages);
         builder.Services.AddScoped(_ => h.Deletions);
         builder.Services.AddScoped(_ => h.DeauthorizationOver(deauthorization ?? new DeauthAcrossHarnesses(h)));
+        builder.Services.AddScoped(_ => new TikTokWebhookService(deauthorization ?? new DeauthAcrossHarnesses(h), new AcrossHarnesses(h), Microsoft.Extensions.Options.Options.Create(h.Settings), h.Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance));
         // The other routes of the table take these as services; they are never called here.
         builder.Services.AddSingleton(NSubstitute.Substitute.For<Mediator.ISender>());
         builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowEventGuard>(_ => null!);

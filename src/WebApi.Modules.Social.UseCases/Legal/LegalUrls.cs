@@ -2,8 +2,8 @@ using soft.square.net.WebApi.Modules.Social.Core.Legal;
 
 namespace soft.square.net.WebApi.Modules.Social.UseCases.Legal;
 
-/// <summary>The four addresses to paste into a network's app registration (Meta: privacy policy URL, terms URL, data-deletion instructions URL, data-deletion callback URL).</summary>
-public sealed record LegalUrlsDto(string PrivacyUrl, string TermsUrl, string DataDeletionUrl, string MetaDeletionCallbackUrl, string MetaDeauthorizeCallbackUrl);
+/// <summary>The addresses to paste into a network's app registration: the public pages, Meta's two callbacks and TikTok's webhook.</summary>
+public sealed record LegalUrlsDto(string PrivacyUrl, string TermsUrl, string DataDeletionUrl, string MetaDeletionCallbackUrl, string MetaDeauthorizeCallbackUrl, string TikTokWebhookUrl);
 
 /// <summary>Builds them from the same base the public pages use (<c>Social:Legal:BaseUrl</c>, else https and the primary domain); never a half-built address.</summary>
 public static class LegalUrls
@@ -22,6 +22,6 @@ public static class LegalUrls
         else return null;
 
         var legal = root + "/api/social/" + LegalPagesService.Prefix;
-        return new LegalUrlsDto(legal + "/privacy", legal + "/terms", legal + "/data-deletion", legal + "/meta/data-deletion", legal + "/meta/deauthorize");
+        return new LegalUrlsDto(legal + "/privacy", legal + "/terms", legal + "/data-deletion", legal + "/meta/data-deletion", legal + "/meta/deauthorize", legal + "/tiktok/webhook");
     }
 }
