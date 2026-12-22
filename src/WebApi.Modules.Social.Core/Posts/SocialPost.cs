@@ -114,9 +114,15 @@ public sealed class SocialPost : AggregateRoot<Guid>, ITenantOwned
     /// <summary>The workflow's record reference: <c>social:post:{id}</c>.</summary>
     public string RecordRef => $"social:post:{Id}";
     /// <summary>The part of the tenant that owns the record: the story's unit, else the tenant.</summary>
-    public string Area => UnitId is { } unit ? $"unit:{unit}" : "tenant";
+    public string Area => UnitId is { } unit ? UnitScope(unit) : "tenant";
     /// <summary>The record's access scopes (where approvers are looked for); empty without a unit.</summary>
-    public IReadOnlyCollection<string> Scopes => UnitId is { } unit ? [$"unit:{unit}"] : [];
+    public IReadOnlyCollection<string> Scopes => UnitId is { } unit ? [UnitScope(unit)] : [];
+
+    /// <summary>
+    /// A unit's grant scope, written as Organization writes it (<c>UnitScopes.Of</c>): <c>unit:</c> and the id in the 32-digit
+    /// form without dashes. A scope written any other way would match no grant, so no approver would be found.
+    /// </summary>
+    public static string UnitScope(Guid unitId) => $"unit:{unitId:N}";
 
     /// <summary>Set when the live story changed while this post was still unsent: check the text again.</summary>
     public DateTimeOffset? StoryChangedAt { get; private set; }

@@ -1,3 +1,4 @@
+using soft.square.net.Organization.Contracts;
 using System.Text.Json;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
@@ -70,7 +71,7 @@ public class ApprovalTests : IDisposable
         var notice = Assert.Single(_h.Events.Published);
         Assert.Equal("social.workflow-signal.v1", notice.Type);
         var signal = notice.DataAs<WorkflowSignal>();
-        Assert.Equal(new WorkflowSignal("submitted", 1, $"social:post:{post.Id}", $"unit:{Unit}", post.ApprovalOccurrence!), signal);
+        Assert.Equal(new WorkflowSignal("submitted", 1, $"social:post:{post.Id}", UnitScopes.Of(Unit), post.ApprovalOccurrence!), signal);
         Assert.Equal(0, _h.Telegram.Publishes);
     }
 
@@ -159,7 +160,7 @@ public class ApprovalTests : IDisposable
         var check = await _h.ApproversGuard.CheckAsync(_h.Manifest, new WorkflowApproversCall("approve", 1, post.Id.ToString(), new("wr-1", post.RecordRef, post.Area)), _h.Records);
         var answer = await _h.Workflow.ApproversAsync(check.Accepted!, default);
 
-        Assert.Equal([[$"unit:{Unit}"]], answer!.Levels.Select(l => l.ToArray()));
+        Assert.Equal([[UnitScopes.Of(Unit)]], answer!.Levels.Select(l => l.ToArray()));
         Assert.Equal(["editor-1"], answer.Excluded);
     }
 

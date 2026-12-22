@@ -16,8 +16,12 @@ public static class ApprovalDeclaration
 
     private static JsonElement Schema(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
+    /// <summary>The default workflow the module ships, in the package, next to the assembly. A released file never changes: add a version.</summary>
+    public const string DefinitionFile = "Workflows/social-post-approval.v1.json";
+
     public static ModuleWorkflows Build() => new(new WorkflowDomain(ApprovalWorkflows.Domain, Titles("Social", "التواصل الاجتماعي")), SocialPermissions.WorkflowCommand)
     {
+        DefaultWorkflows = [DefinitionFile],
         RecordTypes = [new WorkflowRecordType(ApprovalWorkflows.RecordType, Titles("Social post", "منشور اجتماعي"))],
         Events =
         [

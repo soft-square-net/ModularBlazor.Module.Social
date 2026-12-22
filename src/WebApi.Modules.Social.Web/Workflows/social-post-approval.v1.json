@@ -1,0 +1,248 @@
+{
+  "definitionId": "social-post-approval",
+  "version": 1,
+  "name": "Social post: approval by the unit's approvers",
+  "root": {
+    "type": "Elsa.Flowchart",
+    "version": 1,
+    "id": "flow",
+    "nodeId": "flow",
+    "name": "flow",
+    "metadata": {},
+    "customProperties": {},
+    "activities": [
+      {
+        "type": "Elsa.Start",
+        "version": 1,
+        "id": "start",
+        "nodeId": "flow:start",
+        "name": "start",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 0,
+              "y": 120
+            }
+          },
+          "displayText": "Start"
+        }
+      },
+      {
+        "type": "Platform.AskUser",
+        "version": 1,
+        "id": "ask",
+        "nodeId": "flow:ask",
+        "name": "ask",
+        "approversOf": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "approve"
+          }
+        },
+        "title": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Social post: approve or reject?"
+          }
+        },
+        "titleAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "منشور اجتماعي: موافقة أم رفض؟"
+          }
+        },
+        "message": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "A social media post waits for approval. Open the post in Social, read the text and the link, then answer. Approving lets it be sent; rejecting sends it back to its author as a draft."
+          }
+        },
+        "messageAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "ينتظر منشور على وسائل التواصل الاجتماعي الموافقة. افتح المنشور في صفحة التواصل الاجتماعي واقرأ النص والرابط ثم أجب. الموافقة تسمح بإرساله، والرفض يعيده إلى كاتبه مسودة."
+          }
+        },
+        "choices": {
+          "typeName": "String[]",
+          "expression": {
+            "type": "Object",
+            "value": "[\"approve\",\"reject\"]"
+          }
+        },
+        "choiceLabels": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"approve\":{\"en\":\"Approve\",\"ar\":\"موافقة\"},\"reject\":{\"en\":\"Reject\",\"ar\":\"رفض\",\"destructive\":true}}"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 240,
+              "y": 120
+            }
+          },
+          "displayText": "Ask the approvers of the post"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.social.approve",
+        "version": 1,
+        "id": "approve",
+        "nodeId": "flow:approve",
+        "name": "approve",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "ask"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "approve"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 520,
+              "y": 40
+            }
+          },
+          "displayText": "Record the approval"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.social.reject",
+        "version": 1,
+        "id": "reject",
+        "nodeId": "flow:reject",
+        "name": "reject",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "ask"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "reject"
+          }
+        },
+        "in:reason": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "رفض الموافق المنشور وأعاده مسودة. The approver rejected the post and sent it back as a draft."
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 520,
+              "y": 200
+            }
+          },
+          "displayText": "Record the rejection"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "approved-end",
+        "nodeId": "flow:approved-end",
+        "name": "approved-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 820,
+              "y": 40
+            }
+          },
+          "displayText": "Finish: approved"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "rejected-end",
+        "nodeId": "flow:rejected-end",
+        "name": "rejected-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 820,
+              "y": 200
+            }
+          },
+          "displayText": "Finish: rejected"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "source": {
+          "activity": "start",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "ask",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "ask",
+          "port": "approve"
+        },
+        "target": {
+          "activity": "approve",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "ask",
+          "port": "reject"
+        },
+        "target": {
+          "activity": "reject",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "approve",
+          "port": "approved"
+        },
+        "target": {
+          "activity": "approved-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "reject",
+          "port": "rejected"
+        },
+        "target": {
+          "activity": "rejected-end",
+          "port": "In"
+        }
+      }
+    ]
+  }
+}
