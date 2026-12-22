@@ -126,8 +126,8 @@ public sealed class ApprovalWorkflow(PostWorkflowRecords records, IRepository<So
             case ApprovalWorkflows.Reject:
                 var reason = command.Input is { ValueKind: JsonValueKind.Object } input && input.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String
                     ? r.GetString() : null;
-                if (string.IsNullOrWhiteSpace(reason)) return (null, new WorkflowRefusal(400, WorkflowRefusal.Invalid, "A rejection needs a reason."));
-                post.Reject(userId, reason, now);
+                // The engine refuses a rejection with nothing typed before it sends it; a command that still arrives without a usable reason gets the fixed text.
+                post.Reject(userId, RejectionReasons.Clean(reason), now);
                 (outcome, action) = (ApprovalWorkflows.Rejected, AuditActions.PostRejected);
                 break;
             default:

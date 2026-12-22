@@ -259,10 +259,14 @@ A released file never changes: a different flow is a new `.v2.json` file and a n
 which would have matched no grant, so no approver would have been found; fixed here (`SocialPost.UnitScope`, with a test against `UnitScopes.Of`).
 The record's scopes are only that one unit: approvers granted on an ancestor unit are found by the platform (grants on `unit:{ancestor}` cover it).
 
-**Known limit of the shipped definition:** the *reject* step's `reason` is a fixed text (Arabic and English: "the approver rejected the post
-and sent it back as a draft"), not what the approver typed: wiring an Ask-user answer into a step's input needs an Elsa expression type that this
-repository cannot verify (Module.Elsa registers no JavaScript/C# expression syntax that I could find). Also unverified: the property name `in:reason`
-for that input (taken from `ProviderTypes.InputName`), and that the engine accepts this file at all, because it was never run in an Elsa host.
+**The typed reason.** The question has a required `reason` field (its `fieldsSchema`, same limits as the reject action's input schema: 3 to 1,000
+characters). The *reject* step leaves its `reason` input empty and names the question as its decision step with the choice `reject`; Module.Elsa
+(PR #42, "The fields the person answered") then puts the answered field into the command's `input.reason` by name, and refuses the command before
+sending when it is missing. `RejectionReasons.Clean` keeps it as plain text: control characters removed, trimmed, cut to 1,000 characters (never inside
+a surrogate pair), and when nothing is left the old fixed Arabic/English text. It is stored on the post (`RejectionReason`) and shown on the Queue page
+as text (Razor encodes it, so markup typed there is displayed, never run). The platform's input check also refuses a missing, blank or over-long reason
+with a `400` before the handler. **Unverified:** the definition was never run in a real Elsa host, and I did not check that Elsa publishes it with the
+empty `in:reason` input beyond reading Module.Elsa's documentation and `ValidateProviderSteps` (a required input may stay empty when the named question asks a field of that name).
 
 **Limits.** A story without a unit (Content's `unitId`) has no scope to find approvers in: its draft stays an unsubmitted
 `Draft` that cannot be sent (the Posts page shows it) — give the story a unit, or turn approval off for that rule. A post

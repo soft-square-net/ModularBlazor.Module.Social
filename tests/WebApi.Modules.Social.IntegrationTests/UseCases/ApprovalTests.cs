@@ -241,16 +241,29 @@ public class ApprovalTests : IDisposable
     }
 
     [Fact]
-    public async Task A_rejection_without_a_reason_is_refused()
+    public async Task A_rejection_with_no_reason_or_one_outside_the_declared_limits_is_refused_by_the_input_check()
     {
         var post = await PendingWithRunAsync();
 
         var none = await DecideAsync(post, "reject", "cmd-3");
         var blank = await DecideAsync(post, "reject", "cmd-4", input: new { reason = "" });
+        var long_ = await DecideAsync(post, "reject", "cmd-5", input: new { reason = new string('س', SocialPost.ReasonLength + 1) });
+        var spaces = await DecideAsync(post, "reject", "cmd-6", input: new { reason = "  \n  " });
 
-        Assert.Equal(400, none.Refusal!.Status);
-        Assert.Equal(400, blank.Refusal!.Status);
+        Assert.All(new[] { none, blank, long_, spaces }, r => Assert.Equal(400, r.Refusal!.Status));
         Assert.Equal(SocialPostState.PendingApproval, post.State);
+    }
+
+    [Fact]
+    public async Task The_typed_reason_is_trimmed_and_kept_as_text_and_the_queue_gets_it_unchanged()
+    {
+        var post = await PendingWithRunAsync();
+
+        var (_, refusal, _) = await DecideAsync(post, "reject", "cmd-7", input: new { reason = "  <b>العنوان</b> مضلل\u0007 " });
+
+        Assert.Null(refusal);
+        Assert.Equal("<b>العنوان</b> مضلل", post.RejectionReason); // text as typed: the pages encode it when they show it
+        Assert.Equal(post.RejectionReason, PostDto.From(post).RejectionReason);
     }
 
     [Fact]

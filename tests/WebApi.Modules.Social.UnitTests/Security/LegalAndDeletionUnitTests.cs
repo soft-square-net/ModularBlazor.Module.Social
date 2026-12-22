@@ -459,3 +459,45 @@ public class DeauthorizationServiceTests
         Assert.Equal(DeauthorizeOutcome.Failed, await Service(recorder).ReceiveMetaAsync(Signed(), default));
     }
 }
+
+/// <summary>What an approver typed as the reason becomes the post's rejection reason: trimmed, capped, never empty, kept as plain text.</summary>
+public class RejectionReasonTests
+{
+    private static string Clean(string? typed) => soft.square.net.WebApi.Modules.Social.UseCases.Approval.RejectionReasons.Clean(typed);
+    private const string Fallback = soft.square.net.WebApi.Modules.Social.UseCases.Approval.RejectionReasons.Fallback;
+
+    [Theory]
+    [InlineData("  العنوان مضلل  ", "العنوان مضلل")]
+    [InlineData("Wrong link\nfix it", "Wrong link\nfix it")]
+    [InlineData("a\u0000b\u0007c", "abc")]
+    public void The_typed_text_is_trimmed_and_stripped_of_control_characters(string typed, string expected) => Assert.Equal(expected, Clean(typed));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   \n\t ")]
+    [InlineData("\u0000\u0007")]
+    public void Nothing_usable_gives_the_fixed_text_which_has_both_languages(string? typed)
+    {
+        Assert.Equal(Fallback, Clean(typed));
+        Assert.Matches("[\u0600-\u06FF]", Fallback);
+        Assert.Contains("approver rejected", Fallback);
+    }
+
+    [Fact]
+    public void A_long_reason_is_cut_to_the_limit_and_never_in_the_middle_of_a_surrogate_pair()
+    {
+        var max = soft.square.net.WebApi.Modules.Social.Core.Posts.SocialPost.ReasonLength;
+        Assert.Equal(max, Clean(new string('x', max + 500)).Length);
+        var pairs = new string('x', max - 1) + "😀😀";
+        var cut = Clean(pairs);
+        Assert.True(cut.Length <= max);
+        Assert.False(char.IsHighSurrogate(cut[^1]));
+    }
+
+    [Fact]
+    public void Markup_is_kept_as_typed_text_and_never_changed_the_pages_encode_it_when_they_show_it()
+    {
+        Assert.Equal("<img src=x onerror=alert(1)> & more", Clean(" <img src=x onerror=alert(1)> & more "));
+    }
+}
