@@ -4902,6 +4902,37 @@ namespace soft.square.net.WebApi.Modules.Social.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class LegalUrlsDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("privacyUrl")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string PrivacyUrl { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("termsUrl")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string TermsUrl { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dataDeletionUrl")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string DataDeletionUrl { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("metaDeletionCallbackUrl")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string MetaDeletionCallbackUrl { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LinkedInCompleteDto
     {
 
@@ -5680,6 +5711,9 @@ namespace soft.square.net.WebApi.Modules.Social.Client
         [System.Text.Json.Serialization.JsonPropertyName("legalEntity")]
         [System.ComponentModel.DataAnnotations.Required]
         public LegalEntityDto LegalEntity { get; set; } = new LegalEntityDto();
+
+        [System.Text.Json.Serialization.JsonPropertyName("legalUrls")]
+        public LegalUrlsDto? LegalUrls { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
