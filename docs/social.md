@@ -146,7 +146,7 @@ The Settings page lists the five addresses to paste into the Meta app registrati
 
 ## Typed reject reason
 
-The approval question asks the approver for a `reason`; the engine passes it to `social.reject` as `input.reason`, and the post keeps it (trimmed, at most
+After an approver chooses *reject*, a second question asks for a `reason` (approving asks for none); the engine passes it to `social.reject` as `input.reason`, and the post keeps it (trimmed, at most
 1,000 characters, the old fixed text when nothing usable). See the README, "The typed reason".
 
 ## Audit

@@ -1,6 +1,6 @@
 {
   "definitionId": "social-post-approval",
-  "version": 1,
+  "version": 2,
   "name": "Social post: approval by the unit's approvers",
   "root": {
     "type": "Elsa.Flowchart",
@@ -58,14 +58,14 @@
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "A social media post waits for approval. Open the post in Social, read the text and the link, then answer. Approving lets it be sent; rejecting sends it back to its author as a draft, with the reason you type."
+            "value": "A social media post waits for approval. Open the post in Social, read the text and the link, then answer. Approving lets it be sent; rejecting asks you for the reason and sends it back to its author as a draft."
           }
         },
         "messageAr": {
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "ينتظر منشور على وسائل التواصل الاجتماعي الموافقة. افتح المنشور في صفحة التواصل الاجتماعي واقرأ النص والرابط ثم أجب. الموافقة تسمح بإرساله، والرفض يعيده إلى كاتبه مسودة مع السبب الذي تكتبه."
+            "value": "ينتظر منشور على وسائل التواصل الاجتماعي الموافقة. افتح المنشور في صفحة التواصل الاجتماعي واقرأ النص والرابط ثم أجب. الموافقة تسمح بإرساله، والرفض يطلب منك السبب ثم يعيده إلى كاتبه مسودةً."
           }
         },
         "choices": {
@@ -82,13 +82,6 @@
             "value": "{\"approve\":{\"en\":\"Approve\",\"ar\":\"موافقة\"},\"reject\":{\"en\":\"Reject\",\"ar\":\"رفض\",\"destructive\":true}}"
           }
         },
-        "fieldsSchema": {
-          "typeName": "String",
-          "expression": {
-            "type": "Literal",
-            "value": "{\"type\":\"object\",\"properties\":{\"reason\":{\"type\":\"string\",\"title\":\"Reason\",\"x-titles\":{\"en\":\"Reason\",\"ar\":\"السبب\"},\"minLength\":3,\"maxLength\":1000,\"x-multiline\":true}},\"required\":[\"reason\"]}"
-          }
-        },
         "metadata": {
           "designer": {
             "position": {
@@ -97,6 +90,78 @@
             }
           },
           "displayText": "Ask the approvers of the post"
+        }
+      },
+      {
+        "type": "Platform.AskUser",
+        "version": 1,
+        "id": "reason",
+        "nodeId": "flow:reason",
+        "name": "reason",
+        "approversOf": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "approve"
+          }
+        },
+        "title": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Social post: why is it rejected?"
+          }
+        },
+        "titleAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "منشور اجتماعي: ما سبب الرفض؟"
+          }
+        },
+        "message": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Type the reason for rejecting the post. The post goes back to its author as a draft, with this reason."
+          }
+        },
+        "messageAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "اكتب سبب رفض المنشور. يعود المنشور إلى كاتبه مسودةً مع هذا السبب."
+          }
+        },
+        "choices": {
+          "typeName": "String[]",
+          "expression": {
+            "type": "Object",
+            "value": "[\"reject\"]"
+          }
+        },
+        "choiceLabels": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"reject\": {\"en\": \"Reject\", \"ar\": \"رفض\", \"destructive\": true}}"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 480,
+              "y": 200
+            }
+          },
+          "displayText": "Ask why it is rejected"
+        },
+        "fieldsSchema": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"type\":\"object\",\"properties\":{\"reason\":{\"type\":\"string\",\"title\":\"Reason\",\"x-titles\":{\"en\":\"Reason\",\"ar\":\"السبب\"},\"minLength\":3,\"maxLength\":1000,\"x-multiline\":true}},\"required\":[\"reason\"]}"
+          }
         }
       },
       {
@@ -122,7 +187,7 @@
         "metadata": {
           "designer": {
             "position": {
-              "x": 520,
+              "x": 720,
               "y": 40
             }
           },
@@ -139,7 +204,7 @@
           "typeName": "String",
           "expression": {
             "type": "Literal",
-            "value": "ask"
+            "value": "reason"
           }
         },
         "decisionChoice": {
@@ -159,7 +224,7 @@
         "metadata": {
           "designer": {
             "position": {
-              "x": 520,
+              "x": 720,
               "y": 200
             }
           },
@@ -175,7 +240,7 @@
         "metadata": {
           "designer": {
             "position": {
-              "x": 820,
+              "x": 1020,
               "y": 40
             }
           },
@@ -191,7 +256,7 @@
         "metadata": {
           "designer": {
             "position": {
-              "x": 820,
+              "x": 1020,
               "y": 200
             }
           },
@@ -226,7 +291,7 @@
           "port": "reject"
         },
         "target": {
-          "activity": "reject",
+          "activity": "reason",
           "port": "In"
         }
       },
@@ -247,6 +312,16 @@
         },
         "target": {
           "activity": "rejected-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "reason",
+          "port": "reject"
+        },
+        "target": {
+          "activity": "reject",
           "port": "In"
         }
       }
