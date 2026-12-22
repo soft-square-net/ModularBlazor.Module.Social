@@ -40,7 +40,7 @@
               <select id="social-culture" class="mud-input-slot" @bind="_culture" @bind:after="LoadAsync">
                 @foreach (var language in LanguageChoices)
                 {
-                  <option value="@language">@language</option>
+                  <option @key="language" value="@language">@language</option>
                 }
               </select>
             }
@@ -167,7 +167,7 @@
   private PostDto? _result;
 
   private IReadOnlyList<string> LanguageChoices =>
-    _teaser is null ? [] : [.. new[] { _teaser.Culture }.Concat(_teaser.Languages).Where(l => l.Length > 0).Distinct()];
+    _teaser is null ? [] : Model.LanguageList.Choices(_teaser.Languages, _teaser.Culture);
 
   private IReadOnlyList<AccountDto> Postable =>
     [.. _accounts.Where(a => a.Status == "Connected" && (a.PosterIds.Count == 0 || (Me is not null && a.PosterIds.Contains(Me))))];
