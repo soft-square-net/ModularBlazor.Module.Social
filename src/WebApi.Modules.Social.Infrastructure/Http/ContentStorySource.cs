@@ -103,7 +103,8 @@ public sealed partial class ContentStorySource(SocialGateway gateway, IOptions<S
             var content = Regex.Match(tag, "content\\s*=\\s*[\"']([^\"']+)[\"']", RegexOptions.IgnoreCase);
             if (!content.Success) continue;
             var value = WebUtility.HtmlDecode(content.Groups[1].Value).Trim();
-            if (Uri.TryCreate(value, UriKind.Absolute, out var absolute)) return absolute.Scheme is "http" or "https" ? absolute.AbsoluteUri : null;
+            // On Linux a path such as "/img/a.jpg" parses as an absolute file:// address, so a leading "/" is never "already absolute".
+            if (!value.StartsWith('/') && Uri.TryCreate(value, UriKind.Absolute, out var absolute)) return absolute.Scheme is "http" or "https" ? absolute.AbsoluteUri : null;
             if (Uri.TryCreate(siteBase, UriKind.Absolute, out var root) && Uri.TryCreate(root, value, out var made)) return made.AbsoluteUri;
         }
         return null;
