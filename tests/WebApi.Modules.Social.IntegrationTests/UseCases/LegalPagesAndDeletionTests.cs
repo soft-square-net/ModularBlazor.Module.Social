@@ -31,6 +31,19 @@ public sealed class AcrossHarnesses(params Harness[] harnesses) : IMetaErasure
     }
 }
 
+/// <summary>Disconnects in several "tenants" (one harness, one database each), as <c>TenantsDeauthorization</c> does over the tenant directory.</summary>
+public sealed class DeauthAcrossHarnesses(params Harness[] harnesses) : IMetaDeauthorization
+{
+    public Exception? FailWith { get; set; }
+    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    {
+        if (FailWith is { } failure) throw failure;
+        var total = 0;
+        foreach (var h in harnesses) total += await h.Deauthorizer.DisconnectAsync(networks, platformUserId, ct);
+        return total;
+    }
+}
+
 /// <summary>
 /// The module's route table (<see cref="SocialRoutes"/>, as the host maps it) over an in-memory HTTP server: the public legal pages and Meta's data-deletion
 /// callback, with the real services over SQLite. No network is touched.
@@ -42,12 +55,13 @@ public sealed class LegalHost : IAsyncDisposable
 
     private LegalHost(WebApplication app) { _app = app; Client = app.GetTestClient(); }
 
-    public static async Task<LegalHost> StartAsync(Harness h)
+    public static async Task<LegalHost> StartAsync(Harness h, IMetaDeauthorization? deauthorization = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddScoped(_ => h.Pages);
         builder.Services.AddScoped(_ => h.Deletions);
+        builder.Services.AddScoped(_ => h.DeauthorizationOver(deauthorization ?? new DeauthAcrossHarnesses(h)));
         // The other routes of the table take these as services; they are never called here.
         builder.Services.AddSingleton(NSubstitute.Substitute.For<Mediator.ISender>());
         builder.Services.AddSingleton<soft.square.net.WebApi.Contracts.Workflows.WorkflowEventGuard>(_ => null!);

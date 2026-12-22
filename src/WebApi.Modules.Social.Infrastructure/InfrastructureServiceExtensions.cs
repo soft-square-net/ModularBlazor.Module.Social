@@ -66,6 +66,7 @@ public static class InfrastructureServiceExtensions
         services.AddHostedService<Scheduling.SocialScheduler>();
         services.AddHostedService<Scheduling.MetricsPoller>();
         services.AddSingleton<UseCases.Legal.IMetaErasure, Scheduling.TenantsErasure>();
+        services.AddSingleton<UseCases.Legal.IMetaDeauthorization, Scheduling.TenantsDeauthorization>();
         services.AddHostedService<Scheduling.DataDeletionProcessor>();
 
         services.AddHttpContextAccessor();

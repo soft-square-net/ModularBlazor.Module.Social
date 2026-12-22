@@ -150,6 +150,7 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
 | Data deletion instructions + status lookup form | `GET https://{domain}/api/social/legal/data-deletion` |
 | Status of a request | `GET https://{domain}/api/social/legal/data-deletion/status?code={32 hex}` |
 | Meta data-deletion callback | `POST https://{domain}/api/social/legal/meta/data-deletion` (form field `signed_request`) |
+| Meta deauthorize callback | `POST https://{domain}/api/social/legal/meta/deauthorize` (form field `signed_request`) |
 
 - **Whose details.** The owning legal entity's names (ar/en) and Primary domain come from Organization; the contact mailbox is this module's own
   Settings value. Organization's reader needs a signed-in caller, so an anonymous page cannot call it. A per-tenant public copy
@@ -158,19 +159,24 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
 - **Incomplete details.** Privacy and terms answer `503` with a "not ready" page that lists exactly what is missing (never blanks or invented text);
   the deletion page is always served, with a notice. Page addresses use `Social:Legal:BaseUrl`, else `https://{PrimaryDomain}`, else the request's own origin.
 - **Where to find the addresses.** The Settings page has a read-only "Addresses for the app registration" section: privacy, terms, data-deletion
-  instructions and the Meta callback, built from `Social:Legal:BaseUrl` or `https://{PrimaryDomain}` (`SettingsDto.LegalUrls`, `LegalUrls.Build`). They
+  instructions and the Meta deletion and deauthorize callbacks, built from `Social:Legal:BaseUrl` or `https://{PrimaryDomain}` (`SettingsDto.LegalUrls`, `LegalUrls.Build`). They
   show only when the organisation's details, a valid primary domain and the contact mailbox are all set, otherwise a "not ready" note. Plain selectable
   text (left-to-right inside the RTL page); no copy button, as MudTail has no such pattern in this module.
 - **Meta callback.** The `signed_request` is checked (HMAC-SHA256 with `Social:Facebook:AppSecret`, constant-time; the platform secret lives in options,
   not in the vault) before its payload is read. Valid: a `deletion_requests` row (code = 128 random bits as 32 hex digits; the person's id is kept only
   until the work is done; audit and logs name no person), answer `{"url","confirmation_code"}`; the same person asking again gets the same code.
   Invalid: `400`; no app secret: `503`; not a small form post: `415`/`413`. The signed request and the secret are never logged.
+- **Deauthorize callback.** When a person removes the app in Meta, Meta posts a signed request to the deauthorize URL (same HMAC check as the deletion
+  callback; bad signature, algorithm or shape: `400`, no app secret or a failing tenant: `503`, never logged beyond the reason). It disconnects, in every
+  tenant, the platform-app Facebook/Instagram accounts of that person and forgets their tokens in the vault, at once (no queue). Comments and numbers stay
+  (that is the data-deletion flow); the person id is kept so a later deletion request still finds the accounts. Repeating it, or an unknown person, is a
+  `200` with no change. The Settings page lists this address too. Unverified like the others: no real Meta request was ever tested.
 - **The removal.** A background service (`Social:Legal:ProcessorEnabled/ProcessorSeconds/ProcessorBatch`) goes through every active tenant, finds the
   platform-app Facebook and Instagram accounts connected by that Meta person (`social_accounts.PlatformUserId`, stored at connect), deletes the
   stored token from the vault, deletes the comments and numbers read for those accounts' posts, disconnects the account and forgets the person id.
   A failure keeps the request open for the next pass (the status page says "will be tried again"). Posts the newsroom itself made stay.
 - **Not covered.** Accounts connected before this change have no stored person id and cannot be matched (reconnect them); accounts of the tenant's own
-  app are not touched by the platform app's callback; Meta's separate *deauthorize* callback is not built; X, LinkedIn, TikTok, YouTube/Google and
+  app are not touched by the platform app's callbacks; X, LinkedIn, TikTok, YouTube/Google and
   Telegram have no automatic deletion path here: disconnect in Accounts, remove the app's access on the network, or write to the contact mailbox.
 - **Unverified.** No real Meta `signed_request` was ever tested (only ones built in tests); the pages were never opened in a browser; the wording is a
   draft that needs the organisation's lawyer's review; whether the platform resolves the tenant for an anonymous request on the Primary domain is not

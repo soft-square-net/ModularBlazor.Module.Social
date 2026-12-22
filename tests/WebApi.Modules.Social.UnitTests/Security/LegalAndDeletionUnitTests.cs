@@ -357,6 +357,7 @@ public class LegalUrlsTests
         Assert.Equal("https://news.example/api/social/legal/terms", urls.TermsUrl);
         Assert.Equal("https://news.example/api/social/legal/data-deletion", urls.DataDeletionUrl);
         Assert.Equal("https://news.example/api/social/legal/meta/data-deletion", urls.MetaDeletionCallbackUrl);
+        Assert.Equal("https://news.example/api/social/legal/meta/deauthorize", urls.MetaDeauthorizeCallbackUrl);
     }
 
     [Fact]
@@ -387,5 +388,74 @@ public class LegalUrlsTests
         Assert.Equal(facts.PrivacyUrl, urls.PrivacyUrl);
         Assert.Equal(facts.TermsUrl, urls.TermsUrl);
         Assert.Equal(facts.DeletionUrl, urls.DataDeletionUrl);
+    }
+}
+
+/// <summary>Meta's deauthorize callback: only a correctly signed request reaches the disconnecting; the reason of a refusal is all that is ever logged.</summary>
+public class DeauthorizationServiceTests
+{
+    private const string Secret = "unit-test-secret";
+    private static string Signed(string user = "100000000000001", string secret = Secret, string algorithm = "HMAC-SHA256") =>
+        MetaSignedRequest.Sign($$"""{"algorithm":"{{algorithm}}","user_id":"{{user}}"}""", secret);
+
+    private sealed class Recorder : IMetaDeauthorization
+    {
+        public List<(string[] Networks, string User)> Calls { get; } = [];
+        public Exception? Fail { get; set; }
+        public Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+        {
+            if (Fail is not null) throw Fail;
+            Calls.Add(([.. networks], platformUserId));
+            return Task.FromResult(1);
+        }
+    }
+
+    private static DeauthorizationService Service(Recorder recorder, string? secret = Secret)
+    {
+        var options = new soft.square.net.WebApi.Modules.Social.UseCases.SocialOptions();
+        options.Facebook.AppSecret = secret ?? "";
+        return new DeauthorizationService(recorder, Microsoft.Extensions.Options.Options.Create(options), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+    }
+
+    [Fact]
+    public async Task A_good_signature_disconnects_the_person_on_both_Meta_networks()
+    {
+        var recorder = new Recorder();
+        Assert.Equal(DeauthorizeOutcome.Done, await Service(recorder).ReceiveMetaAsync(Signed(), default));
+        var call = Assert.Single(recorder.Calls);
+        Assert.Equal("100000000000001", call.User);
+        Assert.Equal(["facebook", "instagram"], call.Networks.Order());
+    }
+
+    [Theory]
+    [InlineData("secret")]
+    [InlineData("algorithm")]
+    [InlineData("shape")]
+    public async Task A_bad_signature_algorithm_or_shape_is_invalid_and_disconnects_nobody(string what)
+    {
+        var recorder = new Recorder();
+        var request = what switch
+        {
+            "secret" => Signed(secret: "other"),
+            "algorithm" => Signed(algorithm: "HMAC-SHA1"),
+            _ => "not-a-signed-request"
+        };
+        Assert.Equal(DeauthorizeOutcome.Invalid, await Service(recorder).ReceiveMetaAsync(request, default));
+        Assert.Empty(recorder.Calls);
+    }
+
+    [Fact]
+    public async Task Without_an_app_secret_it_is_not_configured_and_disconnects_nobody()
+    {
+        var recorder = new Recorder();
+        Assert.Equal(DeauthorizeOutcome.NotConfigured, await Service(recorder, secret: null).ReceiveMetaAsync(Signed(), default));
+        Assert.Empty(recorder.Calls);
+    }
+
+    [Fact]
+    public async Task A_failure_is_reported_as_failed_not_as_done()
+    {
+        var recorder = new Recorder { Fail = new InvalidOperationException("boom") };
+        Assert.Equal(DeauthorizeOutcome.Failed, await Service(recorder).ReceiveMetaAsync(Signed(), default));
     }
 }

@@ -28,6 +28,22 @@ public sealed class TenantsErasure(IServiceProvider services, ITenantDirectory t
     }
 }
 
+/// <summary>Disconnects a network user's accounts in every active tenant, each in its own tenant scope; a failing tenant fails the whole call (the answer is then not "done").</summary>
+public sealed class TenantsDeauthorization(IServiceProvider services, ITenantDirectory tenants) : IMetaDeauthorization
+{
+    public async Task<int> DisconnectAsync(IReadOnlyCollection<string> networks, string platformUserId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(platformUserId)) return 0;
+        var total = 0;
+        foreach (var tenant in tenants.All.Where(t => t.IsActive))
+        {
+            await using var scope = services.CreateTenantScope(tenant);
+            total += await scope.ServiceProvider.GetRequiredService<TenantDeauthorization>().DisconnectAsync(networks, platformUserId, ct);
+        }
+        return total;
+    }
+}
+
 /// <summary>
 /// A hosted service of the module. Every <c>Legal:ProcessorSeconds</c> it visits each active tenant and carries out the data-deletion requests
 /// that the tenant received (<see cref="DataDeletionService.ProcessDueAsync"/>). Safe to run on any number of replicas: completing an already completed

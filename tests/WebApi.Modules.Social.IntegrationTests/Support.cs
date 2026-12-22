@@ -499,6 +499,9 @@ public sealed class Harness : IDisposable
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.LegalPagesService Pages => new(LegalRepo, Apps, Options);
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.DataDeletionService Deletions => new(DeletionRepo, Options, Pages, AuditTrail, Clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
     public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantErasure Erasure => new(Accounts, Posts, Comments, Metrics, Secrets, AuditTrail, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.TenantDeauthorization Deauthorizer => new(Accounts, Secrets, AuditTrail, Clock);
+    public soft.square.net.WebApi.Modules.Social.UseCases.Legal.DeauthorizationService DeauthorizationOver(soft.square.net.WebApi.Modules.Social.UseCases.Legal.IMetaDeauthorization across) =>
+        new(across, Options, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
     /// <summary>What a signed-in visit to the Accounts or Settings page does: copy Organization's public details for the anonymous pages.</summary>
     public async Task RefreshLegalCopyAsync() => await LegalCopy.RefreshAsync(await Legal.GetStatusAsync(default), default);
     private IOptions<SocialOptions> Options => Microsoft.Extensions.Options.Options.Create(Settings);

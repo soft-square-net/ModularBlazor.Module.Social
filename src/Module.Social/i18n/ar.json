@@ -116,6 +116,7 @@
   "Terms of service URL": "رابط شروط الخدمة",
   "Data deletion instructions URL": "رابط تعليمات حذف البيانات",
   "Meta data deletion callback URL (receives POST requests)": "رابط استدعاء ميتا لحذف البيانات (يستقبل طلبات POST)",
+  "Meta deauthorize callback URL (receives POST requests)": "رابط استدعاء ميتا لإلغاء التفويض (يستقبل طلبات POST)",
   "Not ready yet: the addresses appear once the organization's legal details and primary domain are complete and the contact mailbox is set.": "غير جاهزة بعد: تظهر العناوين عند اكتمال البيانات القانونية للمؤسسة ونطاقها الأساسي وضبط صندوق بريد التواصل.",
   "Missing:": "الناقص:",
   "Facebook sign-in is off until the platform apps' contact mailbox is set under Settings.": "تسجيل الدخول عبر فيسبوك متوقف حتى يُضبط صندوق بريد التواصل لتطبيقات المنصة في صفحة الإعدادات.",
