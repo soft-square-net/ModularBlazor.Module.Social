@@ -18,6 +18,17 @@ public class PostNowTests : IDisposable
         await _h.PostNow().Handle(new PostNowCommand("story1", "ar", account.Id, text), default);
 
     [Fact]
+    public async Task The_teaser_of_a_translation_still_offers_the_storys_own_language()
+    {
+        _h.Stories.Story = _h.Stories.Story! with { Culture = "ar", Languages = ["ar"], OriginalLanguage = "en" };
+
+        var teaser = await new PreviewTeaserHandler(_h.Stories, _h.Networks, Microsoft.Extensions.Options.Options.Create(_h.Settings))
+            .Handle(new PreviewTeaserQuery("story1", "ar"), default);
+
+        Assert.Equal(["en", "ar"], teaser.Value.Languages);
+    }
+
+    [Fact]
     public async Task Posting_sends_once_stores_the_result_and_audits_it()
     {
         var account = await _h.ConnectedTelegramAsync();
