@@ -36,9 +36,9 @@ public class ApprovalDefinitionTests
         Assert.Equal([ApprovalDeclaration.DefinitionFile], declared.DefaultWorkflows);
         Assert.Equal("social-post-approval", Definition.GetProperty("definitionId").GetString());
         Assert.Equal(new SocialOptions().Approval.Definition, Definition.GetProperty("definitionId").GetString());
-        Assert.Equal(1, Definition.GetProperty("version").GetInt32());
+        Assert.Equal(2, Definition.GetProperty("version").GetInt32());
         Assert.StartsWith("Workflows/", ApprovalDeclaration.DefinitionFile);
-        Assert.EndsWith(".v1.json", ApprovalDeclaration.DefinitionFile); // a released file never changes: the next is .v2
+        Assert.EndsWith(".v2.json", ApprovalDeclaration.DefinitionFile); // a released file never changes: the next is .v3
     }
 
     [Fact]
@@ -56,7 +56,8 @@ public class ApprovalDefinitionTests
         foreach (var action in declared.Actions)
         {
             var step = Step(action.Key);
-            Assert.Equal("ask", Literal(step, "decisionStep"));
+            // Approving is decided by the first question; rejecting by the second, which asks why.
+            Assert.Equal(action.Key == ApprovalWorkflows.Reject ? "reason" : "ask", Literal(step, "decisionStep"));
             Assert.Equal(action.Key, Literal(step, "decisionChoice"));
             foreach (var outcome in action.Outcomes)
                 Assert.Contains(connections, c => c.GetProperty("source").GetProperty("activity").GetString() == action.Key
@@ -77,12 +78,15 @@ public class ApprovalDefinitionTests
         var labels = JsonDocument.Parse(Literal(ask, "choiceLabels")).RootElement;
         foreach (var choice in new[] { "approve", "reject" })
             Assert.Matches(Arabic, labels.GetProperty(choice).GetProperty("ar").GetString()!);
-        // Each choice leaves the question by a connection to the action of the same name.
-        var connections = Definition.GetProperty("root").GetProperty("connections").EnumerateArray().ToList();
-        foreach (var choice in new[] { "approve", "reject" })
-            Assert.Contains(connections, c => c.GetProperty("source").GetProperty("activity").GetString() == "ask"
-                && c.GetProperty("source").GetProperty("port").GetString() == choice
-                && c.GetProperty("target").GetProperty("activity").GetString() == choice);
+        // Approve goes straight to its action; reject asks for the reason first, and that answer goes to its action.
+        var connections = Definition.GetProperty("root").GetProperty("connections").EnumerateArray()
+            .Select(c => (From: c.GetProperty("source").GetProperty("activity").GetString(), Port: c.GetProperty("source").GetProperty("port").GetString(),
+                To: c.GetProperty("target").GetProperty("activity").GetString())).ToList();
+        Assert.Contains(("ask", "approve", "approve"), connections);
+        Assert.Contains(("ask", "reject", "reason"), connections);
+        Assert.Contains(("reason", "reject", "reject"), connections);
+        Assert.Equal(approve.Key, Literal(Step("reason"), "approversOf"));
+        Assert.Equal(["reject"], JsonSerializer.Deserialize<string[]>(Literal(Step("reason"), "choices"))!);
         // Both actions are decided by the same permission as the approvers' rule, so one person's answer fits both.
         Assert.All(declared.Actions, a => Assert.Equal(SocialPermissions.PostsApprove, a.DecisionPermission));
     }
@@ -94,8 +98,8 @@ public class ApprovalDefinitionTests
         var declared = reject.InputSchema!.Value;
         Assert.Contains("reason", declared.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
 
-        // The question asks for the same field, with the same limits, and requires it, so the dialog does not allow an empty one.
-        var asked = JsonDocument.Parse(Literal(Step("ask"), "fieldsSchema")).RootElement;
+        // The second question asks for the same field, with the same limits, and requires it, so the dialog does not allow an empty one.
+        var asked = JsonDocument.Parse(Literal(Step("reason"), "fieldsSchema")).RootElement;
         Assert.Contains("reason", asked.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
         var field = asked.GetProperty("properties").GetProperty("reason");
         var declaredField = declared.GetProperty("properties").GetProperty("reason");
@@ -109,13 +113,15 @@ public class ApprovalDefinitionTests
         // The reject step writes nothing itself: the engine fills the input from the answer of the named question, by name.
         var step = Step("reject");
         Assert.Equal("", Literal(step, "in:reason"));
-        Assert.Equal("ask", Literal(step, "decisionStep"));
+        Assert.Equal("reason", Literal(step, "decisionStep"));
         Assert.Equal("reject", Literal(step, "decisionChoice"));
     }
 
     [Fact]
-    public void The_approve_step_has_no_reason_and_the_question_text_mentions_it_in_both_languages()
+    public void Approving_asks_for_no_reason_and_the_question_text_mentions_it_in_both_languages()
     {
+        // The dialog requires a required field whatever the choice, so the first question has no field at all.
+        Assert.False(Step("ask").TryGetProperty("fieldsSchema", out _));
         Assert.False(Step("approve").TryGetProperty("in:reason", out _));
         Assert.Contains("reason", Literal(Step("ask"), "message"));
         Assert.Matches("السبب", Literal(Step("ask"), "messageAr"));
@@ -124,11 +130,13 @@ public class ApprovalDefinitionTests
     [Fact]
     public void The_texts_are_in_English_and_Arabic_and_the_flow_is_closed()
     {
-        var ask = Step("ask");
-        Assert.Matches(Arabic, Literal(ask, "titleAr"));
-        Assert.Matches(Arabic, Literal(ask, "messageAr"));
-        Assert.DoesNotMatch(Arabic, Literal(ask, "title"));
-        Assert.DoesNotMatch(Arabic, Literal(ask, "message"));
+        foreach (var question in new[] { Step("ask"), Step("reason") })
+        {
+            Assert.Matches(Arabic, Literal(question, "titleAr"));
+            Assert.Matches(Arabic, Literal(question, "messageAr"));
+            Assert.DoesNotMatch(Arabic, Literal(question, "title"));
+            Assert.DoesNotMatch(Arabic, Literal(question, "message"));
+        }
         // Every step is reached from the start, and each path ends in a Finish.
         var activities = Definition.GetProperty("root").GetProperty("activities").EnumerateArray().Select(a => a.GetProperty("id").GetString()!).ToHashSet();
         var edges = Definition.GetProperty("root").GetProperty("connections").EnumerateArray()

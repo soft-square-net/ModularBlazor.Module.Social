@@ -268,22 +268,24 @@ A pending post cannot be edited; it can be cancelled. Post now (S1) is a person'
 
 **Setting it up** (all outside this repository): `Elsa:Providers:social = social`; `Workflows:Domains:social:ClientId`/`ClientSecret`
 for the domain's own identity; grant that identity `social.workflow.command` in the tenant and the approvers
-`social.posts.approve` on their units; and the definition `social-post-approval` now **ships with the module**: `src/WebApi.Modules.Social.Web/Workflows/social-post-approval.v1.json`,
+`social.posts.approve` on their units; and the definition `social-post-approval` now **ships with the module**: `src/WebApi.Modules.Social.Web/Workflows/social-post-approval.v2.json`,
 named in the manifest's `DefaultWorkflows` and copied into the package. Its shape is the Elsa serialization used by the Archiving module's
 `archiving-access-request.v1.json` (it is not checked against an Elsa host here). Flow: **Start → Ask user** (*Approvers of this record* = `approve`,
 choices `approve` / `reject`, English and Arabic title, message and choice labels) **→** the provider step `social.approve` (decision step `ask`,
-choice `approve`, outcome `approved`) **or** `social.reject` (choice `reject`, outcome `rejected`) **→ Finish**. The `submitted` event is a *start* event, so
+choice `approve`, outcome `approved`) **or**, after `reject`, a second *Ask user* step `reason` (same approvers, one choice `reject`, the required
+reason) and then `social.reject` (decision step `reason`, outcome `rejected`) **→ Finish**. The `submitted` event is a *start* event, so
 the module's confirm answer names this definition (`Social:Approval:Definition`) and the engine starts it; no signal step is needed. Result for the post:
 **approved** → `Approved` (it can be sent, audit `post.approved`); **rejected** → back to `Draft` with the reason (audit `post.rejected`).
-A released file never changes: a different flow is a new `.v2.json` file and a new `Social:Approval:Definition`.
+A released file never changes: a different flow is a new file with the next `version` and the same definition id (`.v2.json`
+replaced `.v1.json`, which demanded the reason when approving too; runs already started on version 1 stay on it).
 
 **The approvers' scope.** The module names the story's unit as `unit:{id}` with the id in the 32-digit form **without dashes**
 (`UnitScopes.Of` in Organization.Contracts; platform: `ApproverRule` levels are `unit:{id}`, a grant on a unit covers its descendants). S3 wrote it **with dashes**,
 which would have matched no grant, so no approver would have been found; fixed here (`SocialPost.UnitScope`, with a test against `UnitScopes.Of`).
 The record's scopes are only that one unit: approvers granted on an ancestor unit are found by the platform (grants on `unit:{ancestor}` cover it).
 
-**The typed reason.** The question has a required `reason` field (its `fieldsSchema`, same limits as the reject action's input schema: 3 to 1,000
-characters). The *reject* step leaves its `reason` input empty and names the question as its decision step with the choice `reject`; Module.Elsa
+**The typed reason.** The second question has a required `reason` field (its `fieldsSchema`, same limits as the reject action's input schema: 3 to 1,000
+characters). The *reject* step leaves its `reason` input empty and names that second question as its decision step with the choice `reject`; Module.Elsa
 (PR #42, "The fields the person answered") then puts the answered field into the command's `input.reason` by name, and refuses the command before
 sending when it is missing. `RejectionReasons.Clean` keeps it as plain text: control characters removed, trimmed, cut to 1,000 characters (never inside
 a surrogate pair), and when nothing is left the old fixed Arabic/English text. It is stored on the post (`RejectionReason`) and shown on the Queue page
