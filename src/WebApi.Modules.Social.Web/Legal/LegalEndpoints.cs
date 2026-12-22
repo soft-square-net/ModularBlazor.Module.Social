@@ -96,3 +96,30 @@ public sealed class ReceiveMetaDeletion : IEndpoint
         };
     }
 }
+
+/// <summary>
+/// POST /legal/meta/deauthorize: Meta's deauthorize callback (the "Deauthorize Callback URL" of the Meta app), called when a person removes the app. A correctly signed
+/// request disconnects that person's accounts and answers 200 (also for a person nobody knows); anything else is refused (400) and nothing changes.
+/// </summary>
+public sealed class ReceiveMetaDeauthorize : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder legal) =>
+        legal.MapPost("/meta/deauthorize", HandleAsync).AllowAnonymous().ExcludeFromDescription().WithName("Social_MetaDeauthorize");
+
+    public static async Task<IResult> HandleAsync(HttpContext context, DeauthorizationService deauthorization, CancellationToken ct)
+    {
+        var request = context.Request;
+        context.Response.Headers["Cache-Control"] = "no-store";
+        if (!request.HasFormContentType) return Results.Problem("Send the form field signed_request.", statusCode: StatusCodes.Status415UnsupportedMediaType);
+        if (request.ContentLength is not { } length || length > ReceiveMetaDeletion.MaxBody) return Results.Problem("The request is not accepted.", statusCode: StatusCodes.Status413PayloadTooLarge);
+
+        var form = await request.ReadFormAsync(ct);
+        return await deauthorization.ReceiveMetaAsync(form["signed_request"].ToString(), ct) switch
+        {
+            DeauthorizeOutcome.Done => Results.Json(new { }),
+            DeauthorizeOutcome.NotConfigured => Results.Problem("Facebook is not set up on this platform.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            DeauthorizeOutcome.Failed => Results.Problem("Try again later.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            _ => Results.Problem("The signed request is not valid.", statusCode: StatusCodes.Status400BadRequest)
+        };
+    }
+}

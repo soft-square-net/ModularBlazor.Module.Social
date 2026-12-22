@@ -90,6 +90,7 @@ public sealed class SocialRoutes : ICarterModule
         LegalPages.GetDataDeletionPage.Map(legal);
         LegalPages.GetDeletionStatusPage.Map(legal);
         LegalPages.ReceiveMetaDeletion.Map(legal);
+        LegalPages.ReceiveMetaDeauthorize.Map(legal);
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SocialProblemsFilter>();
         Rules.ListRules.Map(rules);

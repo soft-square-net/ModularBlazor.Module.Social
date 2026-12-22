@@ -2044,7 +2044,8 @@
           "privacyUrl",
           "termsUrl",
           "dataDeletionUrl",
-          "metaDeletionCallbackUrl"
+          "metaDeletionCallbackUrl",
+          "metaDeauthorizeCallbackUrl"
         ],
         "type": "object",
         "properties": {
@@ -2058,6 +2059,9 @@
             "type": "string"
           },
           "metaDeletionCallbackUrl": {
+            "type": "string"
+          },
+          "metaDeauthorizeCallbackUrl": {
             "type": "string"
           }
         }

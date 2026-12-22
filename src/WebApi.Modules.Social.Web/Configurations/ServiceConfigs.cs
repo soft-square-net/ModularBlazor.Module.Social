@@ -56,6 +56,8 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Legal.LegalPagesService>();
         services.AddScoped<UseCases.Legal.DataDeletionService>();
         services.AddScoped<UseCases.Legal.TenantErasure>();
+        services.AddScoped<UseCases.Legal.TenantDeauthorization>();
+        services.AddScoped<UseCases.Legal.DeauthorizationService>();
 
         // Content's story events (the same types are the manifest's Subscriptions).
         foreach (var type in UseCases.Events.SocialEvents.Subscriptions)
