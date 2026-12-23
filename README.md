@@ -243,7 +243,7 @@ optional: nothing arrives without it, and Social never references it; it reads `
 - **Names and link.** The event has no team names, so the module reads them from Tournament's anonymous public API
   (`GET /api/tournament/public/tournaments/{id}?lang=`, the `teams` section of the page) through the gateway. The link is
   `Social:SiteBaseUrl` + `/{lang}/tournaments/{id}` (the Site page of "On the public site (T5)", which needs
-  `Site:Tournaments:Enabled=true`) with the UTM tags, then `#match-{number}`: Tournament's public page gives each match that id, so the link opens at the match (an older Tournament page just opens at the top).
+  `Site:Tournaments:Enabled=true`) with the UTM tags, to the match's own page `/{lang}/tournaments/{id}/matches/{number}` (Site's match page; a Site older than that answers 404 for it, so upgrade Site first). An event without a match number links the tournament's page.
 - **Skipped, with an audit entry** (`rule.skipped`, the reason in the detail): the tournament is not published (404), or a side has no name on the
   page. An event without a score is not a result and is ignored. If Tournament cannot be reached the event is delivered again.
 - **Corrected** → a new score is a new version: a new draft, and the earlier unsent drafts and scheduled posts of that match are flagged
