@@ -87,10 +87,10 @@ public class ScoreTextTests
 public class TournamentPageParsingTests
 {
     [Fact]
-    public void The_link_points_at_the_match_by_its_number_and_has_no_anchor_without_one()
+    public void The_link_is_the_matchs_own_page_and_the_tournaments_page_without_a_number()
     {
-        TournamentEventsService.MatchAnchor(new MatchResultData(1, 5, 7, 1, 2, 2, 1, null, null)).ShouldBe("#match-7");
-        TournamentEventsService.MatchAnchor(new MatchResultData(1, 5, 0, 1, 2, 2, 1, null, null)).ShouldBe("");
+        TournamentEventsService.MatchPath("AR", new MatchResultData(1, 5, 7, 1, 2, 2, 1, null, null)).ShouldBe("/ar/tournaments/1/matches/7");
+        TournamentEventsService.MatchPath("en", new MatchResultData(1, 5, 0, 1, 2, 2, 1, null, null)).ShouldBe("/en/tournaments/1");
     }
 
     // The teams section of GET /api/tournament/public/tournaments/1?lang=ar, as the Arabic demo answers it.

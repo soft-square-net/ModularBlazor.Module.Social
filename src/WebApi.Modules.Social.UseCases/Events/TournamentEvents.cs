@@ -44,8 +44,9 @@ public sealed class TournamentEventsService(IRepository<SocialRule> rules, IRepo
     public static string RevisionOf(MatchResultData d) =>
         $"{d.HomeScore}-{d.AwayScore}-{d.HomePenalties?.ToString() ?? "x"}-{d.AwayPenalties?.ToString() ?? "x"}-{(d.ExtraTime ? "et" : "rt")}";
 
-    /// <summary>The match's place on Tournament's public page (<c>id="match-{number}"</c>), added after the UTM tags; none when the event has no match number.</summary>
-    public static string MatchAnchor(MatchResultData d) => d.Number > 0 ? $"#match-{d.Number}" : "";
+    /// <summary>The path of the match's own page on the site (<c>/{culture}/tournaments/{id}/matches/{number}</c>); the tournament's page when the event has no match number.</summary>
+    public static string MatchPath(string culture, MatchResultData d) =>
+        $"/{culture.ToLowerInvariant()}/tournaments/{d.TournamentId}" + (d.Number > 0 ? $"/matches/{d.Number}" : "");
 
     /// <summary>The event's order: seconds since 2026-01-01 (fits an int for 60 years).</summary>
     public static int VersionOf(DateTimeOffset occurredAt) => (int)Math.Clamp((occurredAt - Epoch).TotalSeconds, 1, int.MaxValue);
@@ -93,7 +94,7 @@ public sealed class TournamentEventsService(IRepository<SocialRule> rules, IRepo
                 await Skip(account, why, data, rule, ct);
                 continue;
             }
-            var link = StoryLinks.Absolute(options.Value.SiteBaseUrl, $"/{culture.ToLowerInvariant()}/tournaments/{data.TournamentId}");
+            var link = StoryLinks.Absolute(options.Value.SiteBaseUrl, MatchPath(culture, data));
             if (link is null) throw new InvalidOperationException("Social:SiteBaseUrl is not set, so a draft cannot be made."); // thrown: the event is delivered again after it is set
 
             var key = SocialPost.KeyOf(storyId, revision, account.Network, account.Id);
@@ -102,7 +103,7 @@ public sealed class TournamentEventsService(IRepository<SocialRule> rules, IRepo
             var score = ScoreText.Score(home, away, data.HomePenalties, data.AwayPenalties, data.ExtraTime, culture);
             var text = ScoreText.Render(rule.TextTemplate, homeName, awayName, score);
             var draft = SocialPost.Draft(storyId, revision, culture.ToLowerInvariant(), account.Network, account.Id, text,
-                StoryLinks.Tagged(link, account.Network, options.Value) + MatchAnchor(data), null, rule.Id, version, clock.GetUtcNow(), rule.RequiresApproval, rule.AuthorMayApprove);
+                StoryLinks.Tagged(link, account.Network, options.Value), null, rule.Id, version, clock.GetUtcNow(), rule.RequiresApproval, rule.AuthorMayApprove);
             if (rule.RequiresApproval && draft.Scopes.Count > 0) submitter.Submit(draft, null);
             try { await posts.AddAsync(draft, ct); }
             catch (Exception e) when (e is not OperationCanceledException)

@@ -38,7 +38,7 @@ public class TournamentResultTests : IDisposable
         var post = Assert.Single(await PostsAsync());
         Assert.Equal(SocialPostState.Draft, post.State);
         Assert.Equal("الأهلي \u20662 - 1\u2069 الزمالك", post.Text);
-        Assert.Equal("https://news.test/ar/tournaments/1?utm_source=telegram&utm_medium=social&utm_campaign=newsroom#match-1", post.LinkUrl);
+        Assert.Equal("https://news.test/ar/tournaments/1/matches/1?utm_source=telegram&utm_medium=social&utm_campaign=newsroom", post.LinkUrl);
         Assert.Equal("match:1:1", post.StoryId);
         Assert.Equal(rule.Id, post.RuleId);
         Assert.Equal(account.Id, post.AccountId);
