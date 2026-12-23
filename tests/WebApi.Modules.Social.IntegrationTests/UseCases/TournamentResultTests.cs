@@ -29,7 +29,7 @@ public class TournamentResultTests : IDisposable
     private Task<List<SocialPost>> PostsAsync() => _h.Context.Posts.OrderBy(p => p.CreatedAt).ToListAsync();
 
     [Fact]
-    public async Task A_recorded_result_makes_a_draft_with_the_final_score_and_a_link_to_the_public_tournament_page()
+    public async Task A_recorded_result_makes_a_draft_with_the_final_score_and_a_link_to_the_match_on_the_public_tournament_page()
     {
         var (account, rule) = await RuleAsync();
 
@@ -38,7 +38,7 @@ public class TournamentResultTests : IDisposable
         var post = Assert.Single(await PostsAsync());
         Assert.Equal(SocialPostState.Draft, post.State);
         Assert.Equal("الأهلي \u20662 - 1\u2069 الزمالك", post.Text);
-        Assert.Equal("https://news.test/ar/tournaments/1?utm_source=telegram&utm_medium=social&utm_campaign=newsroom", post.LinkUrl);
+        Assert.Equal("https://news.test/ar/tournaments/1?utm_source=telegram&utm_medium=social&utm_campaign=newsroom#match-1", post.LinkUrl);
         Assert.Equal("match:1:1", post.StoryId);
         Assert.Equal(rule.Id, post.RuleId);
         Assert.Equal(account.Id, post.AccountId);

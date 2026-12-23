@@ -86,6 +86,13 @@ public class ScoreTextTests
 
 public class TournamentPageParsingTests
 {
+    [Fact]
+    public void The_link_points_at_the_match_by_its_number_and_has_no_anchor_without_one()
+    {
+        TournamentEventsService.MatchAnchor(new MatchResultData(1, 5, 7, 1, 2, 2, 1, null, null)).ShouldBe("#match-7");
+        TournamentEventsService.MatchAnchor(new MatchResultData(1, 5, 0, 1, 2, 2, 1, null, null)).ShouldBe("");
+    }
+
     // The teams section of GET /api/tournament/public/tournaments/1?lang=ar, as the Arabic demo answers it.
     private const string TeamsSection =
         "<section class=\"tournament-teams\" data-section=\"teams\"><h2>الفرق</h2><ul><li data-team=\"1\"><bdi>الأهلي</bdi></li><li data-team=\"2\"><bdi>الزمالك</bdi></li>" +
