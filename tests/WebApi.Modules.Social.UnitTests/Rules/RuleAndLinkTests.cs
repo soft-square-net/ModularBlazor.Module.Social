@@ -173,6 +173,10 @@ public class StoryEventWireTests
     }
 
     [Fact]
-    public void TheSubscriptionsAreContentsThreeStoryEvents() =>
-        SocialEvents.Subscriptions.ShouldBe(["content.post-published.v1", "content.post-updated.v1", "content.post-unpublished.v1"]);
+    public void TheSubscriptionsAreContentsThreeStoryEventsAndTournamentsTwoResultEvents()
+    {
+        SocialEvents.ContentTypes.ShouldBe(["content.post-published.v1", "content.post-updated.v1", "content.post-unpublished.v1"]);
+        SocialEvents.Subscriptions.ShouldBe(["content.post-published.v1", "content.post-updated.v1", "content.post-unpublished.v1",
+            "tournament.result-recorded.v1", "tournament.result-cleared.v1"]);
+    }
 }

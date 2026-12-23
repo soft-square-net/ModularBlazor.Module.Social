@@ -19,7 +19,7 @@ public sealed class ListRulesHandler(IReadRepository<SocialRule> rules, IReadRep
 /// <summary>The fields of a rule, as a person edits them.</summary>
 public sealed record RuleInput(string Name, Guid AccountId, bool Enabled, IReadOnlyList<string>? Cultures, IReadOnlyList<string>? Sections,
     IReadOnlyList<string>? Categories, string? TextTemplate,
-    bool RequiresApproval = true, bool AuthorMayApprove = false);
+    bool RequiresApproval = true, bool AuthorMayApprove = false, string? Source = null, int? TournamentId = null);
 
 public sealed record CreateRuleCommand(RuleInput Rule) : ICommand<Result<RuleDto>>;
 
@@ -34,7 +34,7 @@ public sealed class CreateRuleHandler(IRepository<SocialRule> rules, IRepository
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
         if (Core.SocialNetworkKeys.IsVideo(account.Network)) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube or TikTok account: a video needs a file, so it is made by hand."));
         SocialRule rule;
-        try { rule = SocialRule.Create(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, me, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
+        try { rule = SocialRule.Create(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, me, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove, r.Source, r.TournamentId); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
         await rules.AddAsync(rule, ct);
         await audit.RecordAsync(AuditActions.RuleCreated, account.Id, null, $"rule '{rule.Name}'", ct);
@@ -55,7 +55,7 @@ public sealed class UpdateRuleHandler(IRepository<SocialRule> rules, IRepository
         var account = await accounts.FirstOrDefaultAsync(new AccountByIdSpec(r.AccountId), ct);
         if (account is null) return Result<RuleDto>.Invalid(new ValidationError("Choose an account."));
         if (Core.SocialNetworkKeys.IsVideo(account.Network)) return Result<RuleDto>.Invalid(new ValidationError("A rule cannot target a YouTube or TikTok account: a video needs a file, so it is made by hand."));
-        try { rule.Update(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove); }
+        try { rule.Update(r.Name, r.AccountId, r.Enabled, r.Cultures, r.Sections, r.Categories, r.TextTemplate, clock.GetUtcNow(), r.RequiresApproval, r.AuthorMayApprove, r.Source, r.TournamentId); }
         catch (DomainException e) { return Result<RuleDto>.Invalid(new ValidationError(e.Message)); }
         await rules.UpdateAsync(rule, ct);
         await audit.RecordAsync(AuditActions.RuleChanged, account.Id, null, $"rule '{rule.Name}' ({(rule.Enabled ? "on" : "off")})", ct);

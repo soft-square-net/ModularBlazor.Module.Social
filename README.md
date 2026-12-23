@@ -227,6 +227,32 @@ account must be connected and the story live.
 scheduled one goes back to `Draft`, and a flagged post cannot be sent. Each post remembers the highest event version it has
 seen (`LastEventVersion`): an older or repeated event is dropped.
 
+### Tournament results (source "tournament")
+
+A rule has a **source**: a published story (above, the default) or a **recorded match result** from Module.Tournament.
+The module also subscribes to `tournament.result-recorded.v1` and `tournament.result-cleared.v1` (Module.Tournament is
+optional: nothing arrives without it, and Social never references it; it reads `MatchResultEvent` with its own record).
+
+- **A rule per tournament.** A tournament rule has one `tournamentId`; an empty one is refused (there is no "all tournaments" rule),
+  and it has no sections or categories. Its language is the first of its languages (empty: Arabic).
+- **Recorded** → every enabled rule of that tournament makes a **draft** (never a post: a person with `social.publish` sends,
+  edits, schedules or cancels it), once per result version, network and account. The text is the rule's template with
+  `{home}`, `{away}` and `{score}` (default `{home} {score} {away}`; `{score}` is required). The score sits in a left-to-right
+  isolate so the digits keep their order between Arabic names ("الأهلي 2 - 1 الزمالك"), extra time and a shoot-out are written
+  after it ("(بعد الوقت الإضافي)", "(4 - 3 بركلات الترجيح)"), and a name that mixes scripts is isolated like a story title.
+- **Names and link.** The event has no team names, so the module reads them from Tournament's anonymous public API
+  (`GET /api/tournament/public/tournaments/{id}?lang=`, the `teams` section of the page) through the gateway. The link is
+  `Social:SiteBaseUrl` + `/{lang}/tournaments/{id}` (the Site page of "On the public site (T5)", which needs
+  `Site:Tournaments:Enabled=true`) with the UTM tags; the public page has no match anchor, so the link is the tournament's page.
+- **Skipped, with an audit entry** (`rule.skipped`, the reason in the detail): the tournament is not published (404), or a side has no name on the
+  page. An event without a score is not a result and is ignored. If Tournament cannot be reached the event is delivered again.
+- **Corrected** → a new score is a new version: a new draft, and the earlier unsent drafts and scheduled posts of that match are flagged
+  ("the story changed: check the text"); nothing is deleted. The same result again makes nothing.
+- **Cleared** → every post of the match is flagged like an unpublished story (`UnpublishedAt`), kept, never deleted on the network.
+- The posts of a match have the story id `match:{tournamentId}:{matchId}` and the revision is the score (`2-1-x-x-rt`). The event carries no
+  version, so its time (seconds since 2026-01-01) is the version: an older event is dropped, and two events in the same second count as one.
+- Not built, by choice: a draft per team follower, live-score posts, and a rule for all tournaments.
+
 **Drafts.** A person with `social.publish` (and the account's poster rights) sends a draft now, edits and sends, schedules
 it, or cancels it, from the Posts page. States: `Draft`, `Scheduled`, `Posting`, `Posted`, `Failed`, `Cancelled`, `Deleted`.
 

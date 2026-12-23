@@ -73,6 +73,7 @@ public static class InfrastructureServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<SocialGateway>();
         services.AddScoped<IPublishedStorySource, ContentStorySource>();
+        services.AddScoped<IPublishedTournamentSource, TournamentPublicSource>();
         services.AddScoped<StubLegalEntityStatusReader>();
         services.AddScoped<OrganizationLegalEntityStatusReader>();
         services.AddScoped<ILegalEntityStatusReader>(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SocialOptions>>().Value.LegalEntity.Source

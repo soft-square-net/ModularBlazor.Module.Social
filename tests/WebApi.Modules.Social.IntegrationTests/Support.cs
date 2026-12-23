@@ -87,6 +87,13 @@ public sealed class FakeStories : IPublishedStorySource
     public Task<PublishedStory?> GetAsync(string publicId, string? culture, CancellationToken ct) { Asked.Add(culture); return Task.FromResult(Story); }
 }
 
+public sealed class FakeTournaments : IPublishedTournamentSource
+{
+    public PublishedTournament? Tournament { get; set; } = new(1, "دوري الفجر", new Dictionary<int, string> { [1] = "الأهلي", [2] = "الزمالك", [3] = "Pyramids FC" });
+    public List<(int Id, string Culture)> Asked { get; } = [];
+    public Task<PublishedTournament?> GetAsync(int tournamentId, string culture, CancellationToken ct) { Asked.Add((tournamentId, culture)); return Task.FromResult(Tournament); }
+}
+
 public sealed class FakeLegal : ILegalEntityStatusReader
 {
     public bool Complete { get; set; } = true;
@@ -466,6 +473,7 @@ public sealed class Harness : IDisposable
     public FakeNetwork Telegram { get; } = new(SocialNetworkKeys.Telegram);
     public FakeNetwork Facebook { get; } = new(SocialNetworkKeys.Facebook);
     public FakeStories Stories { get; } = new();
+    public FakeTournaments Tournaments { get; } = new();
     public FakeLegal Legal { get; } = new();
     public FakeFacebookOAuth OAuth { get; } = new();
     public FakeYouTubeClient YouTube { get; } = new();
@@ -571,6 +579,7 @@ public sealed class Harness : IDisposable
     public PostNowHandler PostNow() => new(Stories, Networks, Sender, Accounts, Posts, Access, Options, Clock);
     public DraftGuard Guard => new(Posts, Accounts, Networks, Access);
     public StoryEventsService StoryEvents => new(Rules, Accounts, Posts, Networks, Stories, Submitter, AuditTrail, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<StoryEventsService>.Instance, Purger);
+    public TournamentEventsService TournamentEvents => new(Rules, Accounts, Posts, Networks, Tournaments, Submitter, AuditTrail, Options, Clock);
     public ScheduledPostRunner Runner => new(Posts, Accounts, Networks, Sender, Options, Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduledPostRunner>.Instance);
     public SendPostHandler SendPost() => new(Guard, Sender, Access);
     public SchedulePostHandler SchedulePost() => new(Guard, Posts, AuditTrail, Access, Clock);

@@ -1,0 +1,44 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.SqlServer
+{
+    /// <inheritdoc />
+    public partial class TournamentRules : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<string>(
+                name: "Source",
+                schema: "social",
+                table: "rules",
+                type: "nvarchar(20)",
+                maxLength: 20,
+                nullable: false,
+                defaultValue: "story");
+
+            migrationBuilder.AddColumn<int>(
+                name: "TournamentId",
+                schema: "social",
+                table: "rules",
+                type: "int",
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "Source",
+                schema: "social",
+                table: "rules");
+
+            migrationBuilder.DropColumn(
+                name: "TournamentId",
+                schema: "social",
+                table: "rules");
+        }
+    }
+}

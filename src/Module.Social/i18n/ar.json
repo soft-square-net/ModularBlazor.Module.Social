@@ -285,5 +285,13 @@
   "Your own app": "تطبيقك الخاص",
   "Platform app": "تطبيق المنصة",
   "Your app is saved.": "حُفظ تطبيقك.",
-  "Your app is removed and its secret forgotten.": "أُزيل تطبيقك ونُسي سرّه."
+  "Your app is removed and its secret forgotten.": "أُزيل تطبيقك ونُسي سرّه.",
+  "Source": "المصدر",
+  "Story": "خبر",
+  "Tournament": "بطولة",
+  "A published story": "خبر منشور",
+  "A recorded match result (Tournament)": "نتيجة مباراة مسجّلة (البطولات)",
+  "Tournament number (one tournament; a rule for all tournaments is not possible)": "رقم البطولة (بطولة واحدة؛ لا توجد قاعدة لكل البطولات)",
+  "Language (the first one is used; empty: Arabic)": "اللغة (تُستخدم الأولى؛ فارغ: العربية)",
+  "Text of the draft ({home} and {away} are the teams, {score} the final score)": "نص المسودة ({home} و{away} الفريقان، و{score} النتيجة النهائية)"
 }
