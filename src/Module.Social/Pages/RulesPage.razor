@@ -4,7 +4,8 @@
 @*
   The rules: which published stories (by language, section and category) become a draft for which account, and the text of the
   draft. A rule only makes drafts: nothing is sent until a person sends or schedules the draft in Posts. Lists are comma
-  separated. {title} in the template is the story's title.
+  separated. {title} in the template is the story's title. A rule of the source "tournament" makes a draft with the final score
+  of a match when its result is recorded: it has one tournament (never all), and {home}, {away} and {score} in the template.
 *@
 
 <PageHeader Title="@L["Posting rules"]" />
@@ -31,7 +32,7 @@
       <div class="social-table-scroll">
         <table class="social-table">
           <thead>
-            <tr><th>@L["Name"]</th><th>@L["Account"]</th><th>@L["Languages"]</th><th>@L["Sections"]</th><th>@L["Categories"]</th><th>@L["Text"]</th><th>@L["State"]</th><th>@L["Approval"]</th><th></th></tr>
+            <tr><th>@L["Name"]</th><th>@L["Account"]</th><th>@L["Source"]</th><th>@L["Languages"]</th><th>@L["Sections"]</th><th>@L["Categories"]</th><th>@L["Text"]</th><th>@L["State"]</th><th>@L["Approval"]</th><th></th></tr>
           </thead>
           <tbody>
             @foreach (var rule in _rules)
@@ -39,9 +40,10 @@
               <tr>
                 <td><bdi>@rule.Name</bdi></td>
                 <td><bdi>@rule.AccountName</bdi></td>
+                <td>@(IsTournament(rule) ? L["Tournament"] + " #" + rule.TournamentId : L["Story"])</td>
                 <td dir="ltr">@(rule.Cultures.Count == 0 ? L["Any"] : string.Join(", ", rule.Cultures))</td>
-                <td dir="ltr">@(rule.Sections.Count == 0 ? L["Any"] : string.Join(", ", rule.Sections))</td>
-                <td dir="ltr">@(rule.Categories.Count == 0 ? L["Any"] : string.Join(", ", rule.Categories))</td>
+                <td dir="ltr">@(IsTournament(rule) ? "—" : rule.Sections.Count == 0 ? L["Any"] : string.Join(", ", rule.Sections))</td>
+                <td dir="ltr">@(IsTournament(rule) ? "—" : rule.Categories.Count == 0 ? L["Any"] : string.Join(", ", rule.Categories))</td>
                 <td dir="auto"><bdi>@rule.TextTemplate</bdi></td>
                 <td><span class="social-chip social-chip-@(rule.Enabled ? "ok" : "muted")">@(rule.Enabled ? L["On"] : L["Off"])</span></td>
                 <td>@(rule.RequiresApproval == true ? L["Needed"] : L["Not needed"])</td>
@@ -99,11 +101,31 @@
           </div>
         </div>
         <div class="mud-input-control">
-          <label class="mud-input-label" for="social-rule-cultures">@L["Languages (comma separated, empty: the story's first)"]</label>
+          <label class="mud-input-label" for="social-rule-source">@L["Source"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <select id="social-rule-source" class="mud-input-slot" value="@_source" @onchange="SourceChanged">
+              <option value="story">@L["A published story"]</option>
+              <option value="tournament">@L["A recorded match result (Tournament)"]</option>
+            </select>
+          </div>
+        </div>
+        @if (_source == "tournament")
+        {
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="social-rule-tournament">@L["Tournament number (one tournament; a rule for all tournaments is not possible)"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense">
+              <input id="social-rule-tournament" class="mud-input-slot" dir="ltr" inputmode="numeric" @bind="_tournament" />
+            </div>
+          </div>
+        }
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="social-rule-cultures">@(_source == "tournament" ? L["Language (the first one is used; empty: Arabic)"] : L["Languages (comma separated, empty: the story's first)"])</label>
           <div class="mud-input-wrapper mud-input-wrapper--dense">
             <input id="social-rule-cultures" class="mud-input-slot" dir="ltr" placeholder="ar, en" @bind="_cultures" />
           </div>
         </div>
+        @if (_source != "tournament")
+        {
         <div class="mud-input-control">
           <label class="mud-input-label" for="social-rule-sections">@L["Sections (paths, comma separated, empty: any)"]</label>
           <div class="mud-input-wrapper mud-input-wrapper--dense">
@@ -116,8 +138,9 @@
             <input id="social-rule-categories" class="mud-input-slot" dir="ltr" @bind="_categories" />
           </div>
         </div>
+        }
         <div class="mud-input-control">
-          <label class="mud-input-label" for="social-rule-template">@L["Text of the draft ({title} is the story's title)"]</label>
+          <label class="mud-input-label" for="social-rule-template">@(_source == "tournament" ? L["Text of the draft ({home} and {away} are the teams, {score} the final score)"] : L["Text of the draft ({title} is the story's title)"])</label>
           <textarea id="social-rule-template" class="social-teaser" dir="auto" maxlength="500" @bind="_template" @bind:event="oninput"></textarea>
         </div>
         <label class="social-check"><input type="checkbox" @bind="_enabled" /> @L["The rule is on"]</label>
@@ -140,11 +163,23 @@
   private IReadOnlyList<AccountDto> _accounts = [];
   private RuleDto? _editing;
   private Guid? _confirming;
-  private string _name = "", _account = "", _cultures = "ar", _sections = "", _categories = "", _template = "{title}";
+  private string _name = "", _account = "", _cultures = "ar", _sections = "", _categories = "", _template = "{title}", _source = "story", _tournament = "";
   private bool _enabled = true, _requiresApproval = true, _authorMayApprove;
 
   private bool CanManageRules => Permissions.Has("social.rules.manage");
-  private bool CanSave => _name.Trim().Length > 0 && Guid.TryParse(_account, out _) && _template.Contains("{title}");
+  private bool CanSave => _name.Trim().Length > 0 && Guid.TryParse(_account, out _)
+    && (_source == "tournament" ? int.TryParse(_tournament.Trim(), out var id) && id > 0 && _template.Contains("{score}") : _template.Contains("{title}"));
+
+  private static bool IsTournament(RuleDto rule) => rule.Source == "tournament";
+
+  private void SourceChanged(ChangeEventArgs e)
+  {
+    var was = _source;
+    _source = e.Value?.ToString() == "tournament" ? "tournament" : "story";
+    if (was == _source) return;
+    // The default text follows the source (a text a person wrote is kept).
+    if (_template is "{title}" or "{home} {score} {away}") _template = _source == "tournament" ? "{home} {score} {away}" : "{title}";
+  }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
@@ -164,7 +199,8 @@
   {
     Name = _name.Trim(), AccountId = Guid.Parse(_account), Enabled = _enabled, Cultures = [.. Split(_cultures)],
     Sections = [.. Split(_sections)], Categories = [.. Split(_categories)], TextTemplate = _template,
-    RequiresApproval = _requiresApproval, AuthorMayApprove = _authorMayApprove
+    RequiresApproval = _requiresApproval, AuthorMayApprove = _authorMayApprove,
+    Source = _source, TournamentId = _source == "tournament" && int.TryParse(_tournament.Trim(), out var id) ? id : null
   };
 
   private Task SaveAsync() => RunAsync(async () =>
@@ -182,13 +218,14 @@
   {
     _editing = rule;
     _name = rule.Name; _account = rule.AccountId.ToString(); _enabled = rule.Enabled; _template = rule.TextTemplate; _requiresApproval = rule.RequiresApproval != false; _authorMayApprove = rule.AuthorMayApprove == true;
+    _source = IsTournament(rule) ? "tournament" : "story"; _tournament = rule.TournamentId?.ToString() ?? "";
     _cultures = string.Join(", ", rule.Cultures); _sections = string.Join(", ", rule.Sections); _categories = string.Join(", ", rule.Categories);
   }
 
   private void Reset()
   {
     _editing = null;
-    _name = ""; _account = ""; _cultures = "ar"; _sections = ""; _categories = ""; _template = "{title}"; _enabled = true; _requiresApproval = true; _authorMayApprove = false;
+    _name = ""; _account = ""; _cultures = "ar"; _sections = ""; _categories = ""; _template = "{title}"; _enabled = true; _requiresApproval = true; _authorMayApprove = false; _source = "story"; _tournament = "";
   }
 
   private Task ToggleAsync(RuleDto rule) => RunAsync(async () =>
@@ -196,7 +233,8 @@
     {
       Name = rule.Name, AccountId = rule.AccountId, Enabled = !rule.Enabled, Cultures = [.. rule.Cultures], Sections = [.. rule.Sections],
       Categories = [.. rule.Categories], TextTemplate = rule.TextTemplate,
-      RequiresApproval = rule.RequiresApproval ?? true, AuthorMayApprove = rule.AuthorMayApprove ?? false
+      RequiresApproval = rule.RequiresApproval ?? true, AuthorMayApprove = rule.AuthorMayApprove ?? false,
+      Source = rule.Source, TournamentId = rule.TournamentId
     }), LoadAsync);
 
   private async Task DeleteAsync(RuleDto rule)

@@ -9,6 +9,16 @@ namespace soft.square.net.WebApi.Modules.Social.UseCases.Ports;
 /// <param name="Path">The story's site path in <see cref="Culture"/> (canonical, else the permalink).</param>
 public sealed record PublishedStory(string PublicId, string Title, string Revision, string Culture, IReadOnlyList<string> Languages, string Path, string? ImageUrl, string OriginalLanguage = "");
 
+/// <summary>A published tournament as readers get it: its name and the names of its teams, by team id, in one language.</summary>
+public sealed record PublishedTournament(int Id, string Name, IReadOnlyDictionary<int, string> Teams);
+
+/// <summary>Reads a tournament through Tournament's anonymous public API (<c>GET /api/tournament/public/tournaments/{id}?lang=</c>).</summary>
+public interface IPublishedTournamentSource
+{
+    /// <summary>The tournament, or null when it is not published (404) or the language is not one it knows (400).</summary>
+    Task<PublishedTournament?> GetAsync(int tournamentId, string culture, CancellationToken ct);
+}
+
 /// <summary>Reads a story through Content's public API (<c>GET /api/content/public/{publicId}?culture=</c>).</summary>
 public interface IPublishedStorySource
 {

@@ -2762,6 +2762,17 @@
           "authorMayApprove": {
             "type": "boolean",
             "default": false
+          },
+          "source": {
+            "type": "string",
+            "default": "story"
+          },
+          "tournamentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2827,6 +2838,19 @@
           "authorMayApprove": {
             "type": "boolean",
             "default": false
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tournamentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

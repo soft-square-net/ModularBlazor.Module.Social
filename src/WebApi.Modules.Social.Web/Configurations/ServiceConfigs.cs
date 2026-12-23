@@ -34,6 +34,7 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Posts.PostSender>();
         services.AddScoped<UseCases.Posts.DraftGuard>();
         services.AddScoped<UseCases.Events.StoryEventsService>();
+        services.AddScoped<UseCases.Events.TournamentEventsService>();
         services.AddScoped<UseCases.Approval.ApprovalSubmitter>();
         services.AddScoped<UseCases.Approval.PostWorkflowRecords>();
         services.AddScoped<UseCases.Approval.ApprovalWorkflow>();
@@ -62,8 +63,11 @@ public static class ServiceConfigs
         services.AddScoped<UseCases.Legal.TikTokWebhookService>();
 
         // Content's story events (the same types are the manifest's Subscriptions).
-        foreach (var type in UseCases.Events.SocialEvents.Subscriptions)
+        foreach (var type in UseCases.Events.SocialEvents.ContentTypes)
             services.AddIntegrationHandler<UseCases.Events.StoryEventHandler>(type);
+        // Tournament's result events: drafts that say the final score (Module.Tournament is optional; nothing arrives without it).
+        foreach (var type in UseCases.Events.TournamentEventTypes.Subscriptions)
+            services.AddIntegrationHandler<UseCases.Events.TournamentEventHandler>(type);
 
         services.AddMediatorSourceGen();
         return services;

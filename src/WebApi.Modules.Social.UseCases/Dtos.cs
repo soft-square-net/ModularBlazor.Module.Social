@@ -69,8 +69,8 @@ public sealed record FacebookCompleteDto(string State, AccountDto? Connected, IR
 /// <summary>A rule: which stories (language, section, category) become drafts for which account.</summary>
 public sealed record RuleDto(Guid Id, string Name, bool Enabled, Guid AccountId, string? AccountName, IReadOnlyList<string> Cultures,
     IReadOnlyList<string> Sections, IReadOnlyList<string> Categories, string TextTemplate, string CreatedBy, DateTimeOffset UpdatedAt,
-    bool RequiresApproval = true, bool AuthorMayApprove = false)
+    bool RequiresApproval = true, bool AuthorMayApprove = false, string Source = "story", int? TournamentId = null)
 {
     public static RuleDto From(Core.Rules.SocialRule r, string? accountName = null) =>
-        new(r.Id, r.Name, r.Enabled, r.AccountId, accountName, r.CultureList, r.SectionList, r.CategoryList, r.TextTemplate, r.CreatedBy, r.UpdatedAt, r.RequiresApproval, r.AuthorMayApprove);
+        new(r.Id, r.Name, r.Enabled, r.AccountId, accountName, r.CultureList, r.SectionList, r.CategoryList, r.TextTemplate, r.CreatedBy, r.UpdatedAt, r.RequiresApproval, r.AuthorMayApprove, r.Source, r.TournamentId);
 }

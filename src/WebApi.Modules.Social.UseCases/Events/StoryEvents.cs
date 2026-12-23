@@ -21,7 +21,11 @@ public static class SocialEvents
     public const string PostUpdated = "content.post-updated.v1";
     public const string PostUnpublished = "content.post-unpublished.v1";
 
-    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished];
+    /// <summary>The Content events only (<see cref="StoryEventHandler"/>).</summary>
+    public static IReadOnlyList<string> ContentTypes { get; } = [PostPublished, PostUpdated, PostUnpublished];
+
+    /// <summary>Every event the module listens to: Content's and Tournament's (the manifest's Subscriptions).</summary>
+    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, .. TournamentEventTypes.Subscriptions];
 }
 
 /// <summary>What Social reads of Content's <c>PostPublication</c> / <c>PostUnpublished</c> data (its own copy of the record).</summary>

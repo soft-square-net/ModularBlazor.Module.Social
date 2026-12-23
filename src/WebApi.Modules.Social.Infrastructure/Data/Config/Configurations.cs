@@ -205,6 +205,7 @@ public sealed class RuleConfiguration : IEntityTypeConfiguration<SocialRule>
         rule.Property(r => r.SectionPaths).HasMaxLength(SocialRule.ListLength);
         rule.Property(r => r.CategoryIds).HasMaxLength(SocialRule.ListLength);
         rule.Property(r => r.TextTemplate).HasMaxLength(SocialRule.TemplateLength);
+        rule.Property(r => r.Source).HasMaxLength(RuleSources.Length).HasDefaultValue(RuleSources.Story);
         rule.Property(r => r.CreatedBy).HasMaxLength(SocialAccount.UserIdLength);
         rule.Property(r => r.Version).IsConcurrencyToken();
         rule.HasIndex(r => new { r.TenantId, r.Name });

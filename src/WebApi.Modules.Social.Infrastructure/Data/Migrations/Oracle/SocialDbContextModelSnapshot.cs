@@ -843,6 +843,13 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .HasMaxLength(1000)
                         .HasColumnType("NVARCHAR2(1000)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("story");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -852,6 +859,9 @@ namespace soft.square.net.WebApi.Modules.Social.Infrastructure.Data.Migrations.O
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<int?>("TournamentId")
+                        .HasColumnType("NUMBER(10)");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
