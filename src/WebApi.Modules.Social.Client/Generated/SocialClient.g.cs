@@ -5491,6 +5491,12 @@ namespace soft.square.net.WebApi.Modules.Social.Client
         [System.Text.Json.Serialization.JsonPropertyName("authorMayApprove")]
         public bool? AuthorMayApprove { get; set; } = false;
 
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        public string? Source { get; set; } = "story";
+
+        [System.Text.Json.Serialization.JsonPropertyName("tournamentId")]
+        public int? TournamentId { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -5534,6 +5540,12 @@ namespace soft.square.net.WebApi.Modules.Social.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("authorMayApprove")]
         public bool? AuthorMayApprove { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        public string? Source { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("tournamentId")]
+        public int? TournamentId { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

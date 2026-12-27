@@ -1,0 +1,120 @@
+@attribute [ClientDialog("Module.Social/share", Title = "Share on social networks", MaxWidth = "720px")]
+@inherits SocialPageBase
+
+@*
+  Dialog "Module.Social/share": what a published story has on the social networks, for any module (IModuleDialogs.ShowAsync;
+  Content's post page opens it for a published post). Read only apart from one button: the story's posts (network, account,
+  state, when, the network's link, why one failed), the totals the networks gave (with social.stats.read), and "Post to an
+  account", which closes the dialog and opens Post now on the story (social.publish).
+    parameters  { storyId: "<the post's public id>", culture?: "ar" }
+    result      none
+  The story's own posts only: GET /posts?storyId=. Nothing is sent from here.
+*@
+
+<div class="mud-dialog-content social-share">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 social-alert social-error" role="alert">@Error</p>
+  }
+  @if (!_loaded)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted">@L["Loading…"]</p>
+  }
+  else if (_posts.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 social-muted" data-share-empty>@L["This story has not been shared on any network yet."]</p>
+  }
+  else
+  {
+    @if (_stats is { Posts: > 0 })
+    {
+      <p class="mud-typography mud-typography-body2 social-muted" data-share-totals>
+        @string.Format(L["{0} views, {1} likes, {2} shares, {3} comments across {4} posts, as the networks last told us."], _stats.Views, _stats.Likes, _stats.Shares, _stats.Comments, _stats.Posts)
+      </p>
+    }
+    <table class="social-table" data-share-posts>
+      <thead>
+        <tr><th>@L["Network"]</th><th>@L["State"]</th><th>@L["When"]</th><th></th></tr>
+      </thead>
+      <tbody>
+        @foreach (var post in _posts)
+        {
+          var chip = Chip(post.State);
+          <tr @key="post.Id" data-share-post="@post.Id">
+            <td>@NetworkName(post.Network)<br /><bdi class="social-muted">@post.AccountName</bdi></td>
+            <td>
+              <span class="social-chip social-chip-@chip.Tone">@chip.Text</span>
+              @if (post.Error is not null) { <div class="social-error"><bdi>@post.Error</bdi></div> }
+            </td>
+            <td>@When(post.PostedAt ?? post.DueAt ?? post.CreatedAt)</td>
+            <td>
+              @if (post.ExternalUrl is not null && post.State == "Posted")
+              {
+                <a class="social-link" href="@post.ExternalUrl" target="_blank" rel="noopener noreferrer">@L["Open"]</a>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (_more)
+    {
+      <p class="mud-typography mud-typography-caption social-muted">@L["Only the newest posts are shown. All of them are under Posts."]</p>
+    }
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Close"]</button>
+  @if (CanPublish && _storyId.Length > 0)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" data-share-post-now @onclick="PostToAccount">@L["Post to an account"]</button>
+  }
+</div>
+
+@code {
+  private const int Shown = 20;
+
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(string? StoryId, string? Culture);
+
+  private string _storyId = "";
+  private string? _culture;
+  private bool _loaded;
+  private bool _more;
+  private IReadOnlyList<PostDto> _posts = [];
+  private StoryStatsDto? _stats;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    _storyId = parameters?.StoryId?.Trim() ?? "";
+    _culture = string.IsNullOrWhiteSpace(parameters?.Culture) ? null : parameters.Culture.Trim();
+    if (_storyId.Length == 0)
+    {
+      _loaded = true;
+      StateHasChanged();
+      return;
+    }
+    await RunAsync(async () =>
+    {
+      var page = await Api.ListPostsAsync(1, Shown, storyId: _storyId);
+      _posts = page.Items;
+      _more = page.Total > page.Items.Count;
+      if (Permissions.Has("social.stats.read"))
+      {
+        try { _stats = await Api.GetStoryStatsAsync(_storyId); }
+        catch (SocialApiException) { _stats = null; } // the numbers are a nicety: the list stands without them
+      }
+    }, toast: false);
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private void PostToAccount()
+  {
+    Dialog.Cancel();
+    Nav.NavigateTo("social/post-now/" + Uri.EscapeDataString(_storyId) + (_culture is null ? "" : "?culture=" + Uri.EscapeDataString(_culture)));
+  }
+}

@@ -285,7 +285,7 @@
   "Your own app": "تطبيقك الخاص",
   "Platform app": "تطبيق المنصة",
   "Your app is saved.": "حُفظ تطبيقك.",
-  "Your app is removed and its secret forgotten.": "أُزيل تطبيقك ونُسي سرّه.",
+  "Your app is removed and its secret forgotten.": "أُزيل تطبيقك ونُسي سرّه.",
   "Source": "المصدر",
   "Story": "خبر",
   "Tournament": "بطولة",
@@ -293,5 +293,10 @@
   "A recorded match result (Tournament)": "نتيجة مباراة مسجّلة (البطولات)",
   "Tournament number (one tournament; a rule for all tournaments is not possible)": "رقم البطولة (بطولة واحدة؛ لا توجد قاعدة لكل البطولات)",
   "Language (the first one is used; empty: Arabic)": "اللغة (تُستخدم الأولى؛ فارغ: العربية)",
-  "Text of the draft ({home} and {away} are the teams, {score} the final score)": "نص المسودة ({home} و{away} الفريقان، و{score} النتيجة النهائية)"
+  "Text of the draft ({home} and {away} are the teams, {score} the final score)": "نص المسودة ({home} و{away} الفريقان، و{score} النتيجة النهائية)",
+  "Share on social networks": "المشاركة على الشبكات الاجتماعية",
+  "This story has not been shared on any network yet.": "لم تُشارَك هذه المادة على أي شبكة بعد.",
+  "{0} views, {1} likes, {2} shares, {3} comments across {4} posts, as the networks last told us.": "{0} مشاهدة و{1} إعجابًا و{2} مشاركة و{3} تعليقًا في {4} منشورات، كما أخبرتنا الشبكات آخر مرة.",
+  "Only the newest posts are shown. All of them are under Posts.": "تظهر أحدث المنشورات فقط. وكلها تحت «المنشورات».",
+  "Post to an account": "النشر على حساب"
 }
