@@ -206,6 +206,14 @@ anonymously, in Arabic (right to left, the default) and English (`?lang=en`), un
   is known only from a community answer, not from LinkedIn's own documentation; X's and Google's exact request shape was read from docs, not exercised);
   the TikTok webhook was only tested with signatures built in tests.
 
+## Share dialog
+
+`Module.Social/share` (a `ClientDialog` any module can open with `IModuleDialogs.ShowAsync("Module.Social/share", new { storyId, culture? })`)
+shows what a story has on the networks: its posts (`GET /posts?storyId=`: network, account, state, when, the network's link, why one
+failed), the totals the networks gave (`GET /stats?storyId=`, with `social.stats.read`) and, with `social.publish`, "Post to an account",
+which closes the dialog and opens Post now on the story. It sends nothing itself. Content's post page opens it from a "Share" button on
+a published post when this module is installed.
+
 ## Rules, drafts and the scheduler (S2)
 
 **Listening.** The module subscribes to `content.post-published.v1`, `content.post-updated.v1` and
